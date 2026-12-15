@@ -1,0 +1,131 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Camera, ImageUp, Presentation } from "lucide-react";
+import AvisoEstado from "@/components/AvisoEstado";
+import { useStore } from "@/lib/store";
+import { familiaDeUsuario, usuarioActual } from "@/lib/acceso";
+import { firmarQr, SinContextoSeguro } from "@/lib/qr";
+import LectorQrCamara from "@/components/LectorQrCamara";
+
+type Modo = "camara" | "presentacion" | null;
+
+export default function Unirse() {
+  const data = useStore((s) => s.data);
+  const usuario = usuarioActual(data, useStore((s) => s.usuarioId));
+  const familia = familiaDeUsuario(data, usuario);
+  const solicitarAcceso = useStore((s) => s.solicitarAcceso);
+  const [modo, setModo] = useState<Modo>(null);
+  const [error, setError] = useState("");
+  const [enviado, setEnviado] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const falloQr = (e: unknown) => (e instanceof SinContextoSeguro ? e.message : "Algo ha fallado al comprobar el código. Inténtalo de nuevo.");
+
+  async function procesar(texto: string) {
+    setModo(null);
+    setOcupado(true);
+    try {
+      const r = await solicitarAcceso(texto);
+      if (r.ok) {
+        setError("");
+        setEnviado(r.colegio.nombre);
+      } else setError(r.mensaje);
+    } catch (e) {
+      setError(falloQr(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function subirImagen(file: File | undefined) {
+    if (!file) return;
+    // El archivo solo se lee en memoria para decodificarlo: no se guarda en ningún sitio.
+    let texto: string;
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const lector = new Html5Qrcode("lector-archivo");
+      try {
+        texto = await lector.scanFile(file, false);
+      } finally {
+        lector.clear();
+      }
+    } catch {
+      setError("No hemos encontrado ningún código QR en la imagen. Prueba con otra foto.");
+      return;
+    }
+    await procesar(texto); // si el QR se leyó pero no es válido, muestra el mensaje de verificarQr
+  }
+
+  if (enviado) {
+    return (
+      <>
+        <title>Unirse · KidsGo</title>
+        <h1 className="text-2xl font-bold">¡Listo!</h1>
+        <p role="status" className="mt-4 rounded-2xl bg-marca-suave p-4 font-medium">
+          Solicitud enviada a {enviado}. Te avisaremos cuando la validen
+        </p>
+        <Link href="/inicio" className="boton mt-4 min-h-12 text-lg">Ir a Inicio</Link>
+      </>
+    );
+  }
+
+  if (!familia || (familia.estado !== "sin_solicitud" && familia.estado !== "rechazada")) {
+    return (
+      <>
+        <title>Unirse · KidsGo</title>
+        <h1 className="text-2xl font-bold">Unirse a tu colegio</h1>
+        {familia ? <AvisoEstado estado={familia.estado} contexto="unirse" /> : <p className="mt-4 rounded-2xl bg-white p-4 shadow-sm">Esta pantalla es para familias.</p>}
+        <Link href="/inicio" className="boton-secundario mt-4 min-h-12">Ir a Inicio</Link>
+      </>
+    );
+  }
+
+  const boton = "flex min-h-12 w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-semibold shadow-sm hover:bg-marca-suave";
+
+  return (
+    <>
+      <title>Unirse · KidsGo</title>
+      <h1 className="text-2xl font-bold">Escanea el QR de tu colegio</h1>
+      <p className="mt-1 text-tinta-suave">Así pedirás entrar en la red de familias. El colegio tendrá que validarte.</p>
+      {error && <p role="alert" className="mt-4 rounded-2xl bg-red-50 p-4 font-medium text-red-800">{error} Puedes intentarlo de nuevo.</p>}
+      {ocupado && <p role="status" className="mt-4 text-tinta-suave">Comprobando el código…</p>}
+
+      <div className="mt-4 flex flex-col gap-3">
+        <button type="button" disabled={ocupado} onClick={() => setModo(modo === "camara" ? null : "camara")} aria-expanded={modo === "camara"} className={boton}>
+          <Camera size={22} aria-hidden /> Escanear con la cámara
+        </button>
+        {modo === "camara" && <LectorQrCamara onTexto={procesar} />}
+
+        <label className={`${boton} cursor-pointer focus-within:ring-2 focus-within:ring-marca ${ocupado ? "pointer-events-none opacity-50" : ""}`}>
+          <ImageUp size={22} aria-hidden /> Subir imagen del QR
+          <input type="file" accept="image/*" disabled={ocupado} className="sr-only" onChange={(e) => { void subirImagen(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        <div id="lector-archivo" hidden />
+
+        <button type="button" disabled={ocupado} onClick={() => setModo(modo === "presentacion" ? null : "presentacion")} aria-expanded={modo === "presentacion"} className={boton}>
+          <Presentation size={22} aria-hidden /> Modo presentación
+        </button>
+        {modo === "presentacion" && (
+          <ul className="flex flex-col gap-2">
+            <li className="text-sm text-tinta-suave">Elige un colegio para simular que escaneas su QR.</li>
+            {data.colegios.map((c) => (
+              <li key={c.id}>
+                <button type="button" disabled={ocupado} onClick={async () => {
+                  try {
+                    await procesar(await firmarQr(c));
+                  } catch (e) {
+                    setError(falloQr(e));
+                  }
+                }} className="min-h-11 w-full rounded-xl border border-marca/40 bg-white px-4 py-2 text-left hover:bg-marca-suave">
+                  {c.nombre}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}

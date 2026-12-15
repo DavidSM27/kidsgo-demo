@@ -1,0 +1,228 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Pause, Play, RotateCcw, Square } from "lucide-react";
+import IconoAviso from "@/components/IconoAviso";
+import MapaRuta from "@/components/mapa/MapaRutaDinamico";
+import { useStore } from "@/lib/store";
+import { gruposVisibles, miFamilia, usuarioActual } from "@/lib/acceso";
+import { horaLocal } from "@/lib/fechas";
+import { distanciaKm } from "@/lib/geo";
+import type { LatLng, PuntoRecogida } from "@/lib/types";
+import { avisosVisibles, progresoViaje, viajeSimulado } from "@/lib/viaje";
+
+
+const DURACION_MS = 30_000;
+/** Con movimiento reducido, el coche salta de parada en parada con esta pausa. */
+const SALTO_MS = 4_000;
+
+type Fase = "inicio" | "corriendo" | "pausado" | "terminado";
+/** Lo que necesita la animación; se fija al empezar para que no se reinicie con cada aviso nuevo. */
+interface Simulacion {
+  turnoId: string;
+  grupoId: string;
+  puntos: PuntoRecogida[]; // los de la ruta, con identidad estable para el mapa
+  ruta: LatLng[]; // paradas en orden y, al final, el colegio
+  familias: (string | undefined)[]; // familia que sube en cada parada
+}
+
+function posicion(ruta: LatLng[], acumulada: number[], d: number): LatLng {
+  let i = 0;
+  while (i < ruta.length - 2 && d > acumulada[i + 1]) i++;
+  const tramo = acumulada[i + 1] - acumulada[i];
+  const f = tramo > 0 ? Math.min(1, Math.max(0, (d - acumulada[i]) / tramo)) : 1;
+  return { lat: ruta[i].lat + (ruta[i + 1].lat - ruta[i].lat) * f, lng: ruta[i].lng + (ruta[i + 1].lng - ruta[i].lng) * f };
+}
+
+export default function Presentacion() {
+  const data = useStore((s) => s.data);
+  const usuarioId = useStore((s) => s.usuarioId);
+  const grupos = miFamilia(data, usuarioId) ? gruposVisibles(data, usuarioId) : [];
+  const [elegido, setElegido] = useState("");
+  const grupoId = grupos.some((g) => g.id === elegido) ? elegido : (grupos[0]?.id ?? "");
+  const [fase, setFase] = useState<Fase>("inicio");
+  const [sim, setSim] = useState<Simulacion | null>(null);
+  const [coche, setCoche] = useState<LatLng | undefined>();
+  const [error, setError] = useState("");
+  const transcurrido = useRef(0); // ms de simulación (no avanza en pausa)
+  const siguiente = useRef(0); // próxima parada por alcanzar
+  const faseRef = useRef<Fase>("inicio");
+  const simRef = useRef<Simulacion | null>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const repetirRef = useRef<HTMLButtonElement>(null);
+  const volverAlTitulo = useRef(false);
+
+  useEffect(() => {
+    faseRef.current = fase;
+    simRef.current = sim;
+  });
+
+  // Al salir de la página, una simulación a medias se borra; una terminada se queda en el historial.
+  useEffect(
+    () => () => {
+      if (simRef.current && faseRef.current !== "terminado") useStore.getState().limpiarSimulacion(simRef.current.grupoId);
+    },
+    [],
+  );
+
+  // Foco: al terminar, en "Repetir"; al detener, en el encabezado (los botones que tenía han desaparecido).
+  useEffect(() => {
+    if (fase === "terminado") repetirRef.current?.focus();
+    else if (fase === "inicio" && volverAlTitulo.current) {
+      volverAlTitulo.current = false;
+      tituloRef.current?.focus();
+    }
+  }, [fase]);
+
+  useEffect(() => {
+    if (fase !== "corriendo" || !sim) return;
+    const { ruta, familias, turnoId } = sim;
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const acumulada = ruta.reduce<number[]>((a, p, i) => [...a, i === 0 ? 0 : a[i - 1] + distanciaKm(ruta[i - 1], p)], []);
+    const total = acumulada[acumulada.length - 1] || 1;
+    let ultimo = performance.now();
+    let id = 0;
+    const frame = (ahora: number) => {
+      transcurrido.current += ahora - ultimo;
+      ultimo = ahora;
+      const k = Math.min(Math.floor(transcurrido.current / SALTO_MS), ruta.length - 1);
+      const d = reducido ? acumulada[k] : Math.min(transcurrido.current / DURACION_MS, 1) * total; // velocidad constante: tiempo proporcional a la distancia
+      setCoche(reducido ? ruta[k] : posicion(ruta, acumulada, d));
+      const { pasoSimulacion } = useStore.getState();
+      while (siguiente.current < ruta.length && d >= acumulada[siguiente.current]) {
+        const i = siguiente.current++;
+        const familiaId = familias[i];
+        if (i === ruta.length - 1) pasoSimulacion(turnoId, { tipo: "llegada" });
+        else if (familiaId) pasoSimulacion(turnoId, { tipo: "recogida", familiaId });
+      }
+      if (siguiente.current >= ruta.length) setFase("terminado");
+      else id = requestAnimationFrame(frame);
+    };
+    id = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(id);
+  }, [fase, sim]);
+
+  const empezar = () => {
+    const { prepararSimulacion, limpiarSimulacion } = useStore.getState();
+    if (sim && fase !== "terminado") limpiarSimulacion(sim.grupoId);
+    const r = prepararSimulacion(grupoId);
+    const { data: d, usuarioId: u } = useStore.getState();
+    const viaje = r.turnoId ? viajeSimulado(d, u, r.turnoId) : null;
+    if (!r.turnoId || !viaje) {
+      if (r.turnoId) limpiarSimulacion(grupoId); // se creó el turno pero no se puede mostrar: no se deja a medias
+      setError(r.error ?? "No se ha podido preparar la simulación.");
+      return;
+    }
+    const ruta = [...viaje.paradas.map((p) => p.punto.ubicacion), viaje.colegio.ubicacion];
+    transcurrido.current = 0;
+    siguiente.current = 0;
+    setError("");
+    setSim({ turnoId: r.turnoId, grupoId, puntos: viaje.paradas.map((p) => p.punto), ruta, familias: viaje.paradas.map((p) => p.familiaId) });
+    setCoche(ruta[0]);
+    setFase("corriendo");
+  };
+  const detener = () => {
+    if (sim) useStore.getState().limpiarSimulacion(sim.grupoId);
+    setSim(null);
+    setCoche(undefined);
+    volverAlTitulo.current = true;
+    setFase("inicio");
+  };
+
+  const viaje = sim ? viajeSimulado(data, usuarioId, sim.turnoId) : null;
+  const avisos = sim ? avisosVisibles(data, usuarioId).filter((a) => a.turnoId === sim.turnoId).reverse() : [];
+
+  if (usuarioActual(data, usuarioId)?.rol === "admin") {
+    return (
+      <>
+        <title>Modo presentación · KidsGo</title>
+        <h1 className="text-2xl font-bold">Modo presentación</h1>
+        <p className="mt-2 text-tinta-suave">No disponible para la administración del colegio.</p>
+      </>
+    );
+  }
+  if (grupos.length === 0) {
+    return (
+      <>
+        <title>Modo presentación · KidsGo</title>
+        <h1 className="text-2xl font-bold">Modo presentación</h1>
+        <p className="mt-2 text-tinta-suave">Necesitas formar parte de un grupo de trayecto para simular un viaje.</p>
+        <Link href="/trayectos" className="boton-secundario mt-4">Ir a Trayectos</Link>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <title>Modo presentación · KidsGo</title>
+      <h1 ref={tituloRef} tabIndex={-1} className="text-2xl font-bold outline-none">Modo presentación</h1>
+      {fase === "inicio" || !viaje ? (
+        <>
+          <p className="mt-2">Simula un viaje completo en unos 30 segundos: un coche recorre la ruta, recoge a cada familia y llega al colegio mientras saltan los avisos.</p>
+          <p className="mt-2 text-sm text-tinta-suave">Es solo una demostración: no cuenta en los viajes del grupo ni se puede valorar, y funciona cualquier día.</p>
+          {grupos.length > 1 && (
+            <label className="mt-4 block font-semibold">
+              Trayecto
+              <select value={grupoId} onChange={(e) => setElegido(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border-2 border-black/20 bg-white px-3 font-normal">
+                {grupos.map((g) => (
+                  <option key={g.id} value={g.id}>{g.nombre}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {grupos.length === 1 && <p className="mt-4 font-semibold">Trayecto: <span className="font-normal">{grupos[0].nombre}</span></p>}
+          <button type="button" className="boton mt-4 min-h-14 w-full text-lg" onClick={empezar}>
+            <Play size={20} aria-hidden /> Empezar simulación
+          </button>
+          {error && <p role="alert" className="mt-2 font-medium text-red-800">{error}</p>}
+        </>
+      ) : (
+        <>
+          <p className="text-tinta-suave">{viaje.grupo.nombre} · ida al colegio</p>
+          <div className="mt-3">
+            <MapaRuta puntos={sim!.puntos} colegio={viaje.colegio.ubicacion} colegioNombre={viaje.colegio.nombre} coche={coche} />
+          </div>
+          <p role="status" className="mt-2 font-semibold text-marca-oscuro">
+            {fase === "corriendo" ? "Simulación en marcha" : fase === "pausado" ? "Simulación en pausa" : "Simulación terminada: han llegado al colegio"}
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {fase === "terminado" ? (
+              <>
+                <button ref={repetirRef} type="button" className="boton" onClick={empezar}><RotateCcw size={18} aria-hidden /> Repetir</button>
+                <Link href="/avisos" className="boton-secundario">Ver historial</Link>
+              </>
+            ) : (
+              <>
+                <button type="button" className="boton" onClick={() => setFase(fase === "corriendo" ? "pausado" : "corriendo")}>
+                  {fase === "corriendo" ? <><Pause size={18} aria-hidden /> Pausar</> : <><Play size={18} aria-hidden /> Reanudar</>}
+                </button>
+                <button type="button" className="boton-secundario" onClick={detener}><Square size={18} aria-hidden /> Detener</button>
+                <button type="button" className="boton-secundario col-span-2" onClick={empezar}><RotateCcw size={18} aria-hidden /> Repetir</button>
+              </>
+            )}
+          </div>
+
+          <section aria-labelledby="ve-familia" className="mt-4 rounded-2xl bg-white p-3 shadow-sm">
+            <h2 id="ve-familia" className="font-bold">Lo que ve la familia</h2>
+            <p className="mt-1 flex items-center gap-2 rounded-xl bg-marca-suave px-3 py-2 font-semibold text-marca-oscuro">{progresoViaje(viaje)}</p>
+            {avisos.length === 0 ? (
+              <p className="mt-1 text-sm text-tinta-suave">Aquí irán saliendo los avisos.</p>
+            ) : (
+              <ul className="mt-2 flex flex-col gap-2">
+                {avisos.map((a) => (
+                  <li key={a.id} className="flex items-start gap-3">
+                    <span className="mt-0.5 text-marca-oscuro"><IconoAviso tipo={a.tipo} /></span>
+                    <p className="min-w-0 flex-1 font-medium">{a.texto}</p>
+                    <time dateTime={a.fecha} className="shrink-0 text-sm font-semibold text-tinta-suave">{horaLocal(new Date(a.fecha))}</time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {fase === "terminado" && <p className="mt-2 text-sm text-tinta-suave">Los avisos quedan en el historial de hoy, marcados como simulación.</p>}
+        </>
+      )}
+    </>
+  );
+}
