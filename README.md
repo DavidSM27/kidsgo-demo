@@ -2,7 +2,7 @@
 
 App móvil de **transporte escolar compartido** para familias de la Sierra de Madrid (Collado Villalba, Torrelodones, Galapagar, Las Rozas). Conecta a familias del mismo colegio y de la misma zona para que se turnen al llevar a los niños al colegio.
 
-Es una **demo para presentar**: todo funciona en el navegador, con datos ficticios, sin backend real ni servicios de pago.
+Es una **demo para presentar**: datos ficticios, guardados en un servidor sencillo (Supabase) y compartidos entre dispositivos; sin servicios de pago.
 
 > Las secciones 1 a 7 son la especificación que siguen los agentes `programador` y `revisor` (`.claude/agents/`). Antes de ellas están las instrucciones de uso, las cuentas de la demo, el guion de 3 minutos y las limitaciones.
 
@@ -21,13 +21,16 @@ npm run build && npm start   # versión de producción, también en http://local
 npm test               # pruebas
 ```
 
-- **Los datos viven en el navegador** (localStorage): no hay servidor ni base de datos.
-- **Reiniciar demo** (en Perfil) borra los cambios y vuelve a los datos iniciales.
-- **Cada pestaña tiene su propia sesión** (sessionStorage), pero comparten los datos. Así puedes tener a una familia en una pestaña y a otra familia, o a la administración, en otra, y ver cómo lo que haces en una aparece en la otra.
+- **Los datos están en Supabase y se comparten entre dispositivos**: lo que haces en un móvil o pestaña aparece en los demás. El navegador guarda el token de sesión de cada pestaña (sessionStorage) y, en localStorage, solo la preferencia de notificaciones de cada usuario; nunca datos de la demo. La demo se actualiza cada ~3 s con la pestaña visible y cada ~15 s con la pestaña oculta (así siguen llegando avisos y notificaciones).
+- **Variables de entorno** (solo los nombres; los valores no van al repositorio): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DEMO_DB_SECRET`, `SESSION_SECRET`, `RESET_CODE` y, opcional, `DEMO_DOC` (con valor `2` en desarrollo, un documento separado del de producción).
+- **Cómo obtenerlas:** `vercel env pull .env.local`.
+- **Migraciones:** están en `supabase/migrations`.
+- **Reiniciar demo** (en Perfil) pide el código de reinicio y **afecta a todos** los que estén probando: vuelve a los datos iniciales y cierra las sesiones de las cuentas creadas.
+- **Cada pestaña o dispositivo tiene su propia sesión**, pero comparten los datos. Así puedes tener a una familia en un dispositivo y a la administración en otro, y ver cómo lo que haces en uno aparece en el otro.
 
 ## Probar en el móvil
 
-La cámara y la firma de los QR solo funcionan en un contexto seguro (https o localhost). Para probar desde el móvil en tu red local: arranca con `npm run dev:https` y abre `https://<IP>:3000`, aceptando el certificado.
+La cámara solo funciona en un contexto seguro (https o localhost); la firma de los QR la hace el servidor y no depende del navegador. Para probar desde el móvil en tu red local: arranca con `npm run dev:https` y abre `https://<IP>:3000`, aceptando el certificado.
 
 ## Cuentas de la demo
 
@@ -53,12 +56,12 @@ En el selector aparecen además dos familias más por colegio (por ejemplo, Patr
 
 ## Guion de demo (3 minutos)
 
-Prepara **dos pestañas o ventanas lado a lado**: la **A** para las familias y la **B** para la administración (y luego para la familia que recibe los avisos). Cada una tiene su propia sesión.
+Prepara **dos pestañas, ventanas o dispositivos lado a lado**: la **A** para las familias y la **B** para la administración (y luego para la familia que recibe los avisos). Cada una tiene su propia sesión.
 
 ### Antes de presentar
 
-1. **Reiniciar demo el mismo día** (Perfil → Reiniciar demo): los datos se desplazan a la semana actual y los viajes de hoy salen "vivos".
-2. Abre las dos pestañas en http://localhost:3000 (o la URL publicada) y deja ambas en la bienvenida.
+1. **Reiniciar demo el mismo día** con el código (Perfil → Reiniciar demo): los datos se desplazan a la semana actual y los viajes de hoy salen "vivos". Afecta a todos los que estén probando.
+2. Usa **dos pestañas o dos dispositivos** (por ejemplo, el portátil y el móvil). Abre ambos en http://localhost:3000 (o la URL publicada) y deja ambas en la bienvenida.
 3. Si quieres avisos del sistema además de los de dentro de la app, actívalos en Perfil → Notificaciones → "Activar avisos del navegador" (hazlo con la familia de la pestaña B, la de Hugo).
 4. Comprueba la conexión: el mapa descarga las teselas de OpenStreetMap. Sin internet el mapa sale en gris, aunque todo lo demás funciona.
 5. **Si presentas por la tarde:** la ida de hoy (08:30) ya se da por hecha y no se puede cambiar ni empezar. Usa la vuelta (16:00, mientras no haya pasado) o, mejor, el **modo presentación**, que funciona a cualquier hora y cualquier día.
@@ -81,22 +84,26 @@ Consejo: haz el cambio de B a Hugo mientras hablas del chat (2:25); los avisos s
 
 ## Limitaciones de la demo (atajos conscientes)
 
-- **Sin servidor:** los datos se guardan en el navegador de cada persona; no se comparten entre dispositivos.
-- **El QR se firma en el navegador:** vale para enseñar la idea, no es seguridad real. En producción lo firmaría un servidor.
+- **Sondeo cada 3 s:** no hay tiempo real; los cambios de otros dispositivos tardan hasta ~3 s en verse.
+- **Cualquiera puede entrar como una cuenta de ejemplo** (selector "Entrar como…"): no hay autenticación real.
+- **Máximo 200 familias registradas** por personas; después, el registro responde "La demo está llena" hasta reiniciar.
+- **El proyecto gratuito de Supabase se pausa tras una semana sin uso:** hay que reactivarlo antes de presentar.
+- **El QR lo firma el servidor** y el secreto no llega al navegador, pero el secreto QR del seed es una constante del repositorio, válida solo para la demo: no es seguridad de producción.
+- **Si dos miembros del mismo grupo usan el modo presentación a la vez, se pisan:** cada simulación nueva borra la anterior del grupo.
 - **Ubicaciones aproximadas** a unos 200 m: nunca se guarda ni se muestra la casa exacta.
 - **La ruta es una línea recta** entre los puntos; no sigue las calles.
 - **Verificación simulada:** no se sube ni se guarda ningún documento; solo cambia el estado.
 - **Las respuestas del chat son simuladas** y salen solas unos segundos después.
-- **Los datos se desplazan a la semana actual** cada vez que se abre la demo, para que siempre haya viajes hoy y en los próximos días.
+- **Los datos del seed se desplazan a la semana actual** en el servidor cada vez que se lee la demo, para que siempre haya viajes hoy y en los próximos días. Lo que crean las personas no se desplaza.
 - **Una dirección de chat mal codificada** (por ejemplo `/chat/%ZZ`) da error; se arreglaría con un middleware si se publicara.
-- **No funciona sin conexión** aparte de la app ya cargada: no hay service worker, así que no se puede abrir de nuevo sin red.
+- **Necesita conexión con el servidor:** sin red la app avisa ("Sin conexión con la demo, reintentando…") y se recupera sola; no hay service worker.
 
 ---
 
 ## 1. Stack técnico
 
 - **Next.js (App Router) + TypeScript + Tailwind CSS**, como PWA instalable en el móvil.
-- **Datos:** sin backend. Almacén local con `zustand` + persistencia en `localStorage` (`src/lib/store.ts`), tipos en `src/lib/types.ts` y datos ficticios en `src/data/seed.ts`. Botón **"Reiniciar demo"** que restaura los datos iniciales.
+- **Datos:** servidor en `src/server` + `src/app/api` con un documento en Supabase. El cliente (`src/lib/store.ts`, `zustand`) guarda solo la vista de su usuario y la refresca cada ~3 s. Tipos en `src/lib/types.ts` y datos ficticios en `src/data/seed.ts` (solo en el servidor). **"Reiniciar demo"** (con código) restaura los datos iniciales.
 - **Mapas:** Leaflet + `react-leaflet` con teselas de OpenStreetMap (sin clave).
 - **QR:** `qrcode` para generar y `html5-qrcode` para escanear con la cámara. Alternativas para la demo: **subir una imagen del QR** o elegir el colegio de una lista "modo presentación".
 - **Calendario:** componente propio sencillo (vista semanal).
@@ -177,4 +184,4 @@ Al final de cada fase: el **revisor** revisa → el **programador** corrige CRÍ
 - `npm install && npm run dev` arranca sin errores; `npm run build` compila sin errores.
 - Flujo completo recorrible: registrarse → escanear el QR → ser aprobado por el colegio → encontrar familias → crear un grupo → planificar la semana → hacer un trayecto con avisos → valorar.
 - Una familia no validada, o de otro colegio, no ve datos de ese colegio.
-- Todo funciona sin servicios externos, salvo las teselas del mapa.
+- Depende de Supabase (datos compartidos) y, para el mapa, de las teselas de OpenStreetMap; no hay otros servicios externos.

@@ -60,3 +60,6 @@ export function franjaPasada(fecha: string, hora: string, ahora: Date): boolean 
   const hoy = fechaLocal(ahora);
   return fecha < hoy || (fecha === hoy && hora <= horaLocal(ahora));
 }
+
+/** ¿Pasaron menos de `ms` (10 min por defecto) desde `iso`? Para avisar solo de lo reciente. */
+export const esReciente = (iso: string, ahora = Date.now(), ms = 10 * 60_000) => ahora - Date.parse(iso) < ms;

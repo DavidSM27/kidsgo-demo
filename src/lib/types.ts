@@ -59,7 +59,7 @@ export interface Familia {
 export interface Usuario {
   id: string;
   email: string;
-  password: string; // ficticia
+  password: string; // hash scrypt (scrypt$sal$hash); en la vista de cada usuario va vacío
   rol: "familia" | "admin";
   colegioId: string;
   familiaId?: string;
@@ -115,6 +115,8 @@ export interface Mensaje {
   autorFamiliaId: string;
   texto: string;
   fecha: string;
+  /** Respuesta automática de la demo (no la ha escrito una persona). */
+  simulado?: true;
 }
 
 export type TipoAviso = "recogido" | "llegada_colegio" | "recogido_vuelta" | "llegada_casa";
@@ -142,6 +144,7 @@ export interface Valoracion {
 }
 
 export interface DemoData {
+  seedVersion: number; // versión del seed con el que se creó el documento
   semanaBase: string; // lunes (YYYY-MM-DD) de la semana en que están los turnos
   municipios: Municipio[];
   colegios: Colegio[];

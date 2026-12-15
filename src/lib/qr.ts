@@ -1,4 +1,4 @@
-// shortcut: el secreto vive en el cliente, así que un experto podría falsificar un QR; en producción la firma y la verificación van en el servidor
+// La firma y la verificación de los QR corren solo en el servidor (el cliente nunca ve `qrSecret`).
 import type { Colegio } from "./types";
 
 export type MotivoQr = "formato" | "colegio_desconocido" | "firma" | "caducado" | "otro_colegio";
@@ -30,6 +30,13 @@ async function firmar(colegioId: string, version: number, secreto: string): Prom
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** Comparación en tiempo constante (sirve en navegador y en Node, donde `crypto.timingSafeEqual` no existe en el navegador). */
+function iguales(a: string, b: string): boolean {
+  let d = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
 export async function firmarQr(colegio: Colegio): Promise<string> {
   return `kidsgo:1:${colegio.id}:${colegio.qrVersion}:${await firmar(colegio.id, colegio.qrVersion, colegio.qrSecret)}`;
 }
@@ -42,9 +49,8 @@ export async function verificarQr(texto: string, colegios: Colegio[], colegioIdE
   }
   const colegio = colegios.find((c) => c.id === partes[2]);
   if (!colegio) return { ok: false, motivo: "colegio_desconocido" };
-  // shortcut: comparación de firma no constante en tiempo; en servidor usar timingSafeEqual
   // La firma se comprueba con el secreto del colegio y la versión que trae el código.
-  if ((await firmar(colegio.id, version, colegio.qrSecret)) !== partes[4]) return { ok: false, motivo: "firma" };
+  if (!iguales(await firmar(colegio.id, version, colegio.qrSecret), partes[4])) return { ok: false, motivo: "firma" };
   if (version !== colegio.qrVersion) return { ok: false, motivo: "caducado" };
   if (colegio.id !== colegioIdEsperado) return { ok: false, motivo: "otro_colegio" };
   return { ok: true, colegio };

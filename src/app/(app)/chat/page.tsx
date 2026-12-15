@@ -3,13 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { User, Users } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import AvisoEstado from "@/components/AvisoEstado";
 import { familiaDeUsuario, usuarioActual } from "@/lib/acceso";
 import { conversacionesVisibles, tiempoRelativo } from "@/lib/chat";
 
 export default function Chat() {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const [ahora] = useState(() => new Date());
   const usuario = usuarioActual(data, usuarioId);

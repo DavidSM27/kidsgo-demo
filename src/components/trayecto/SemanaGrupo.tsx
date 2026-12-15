@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Shuffle } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, horaDeFranja, miembrosDeGrupo, nombreCorto, puedeConducir, recuentoViajes, turnosDeGrupo, usuarioActual } from "@/lib/acceso";
 import { fechaLocal, franjaPasada, leerFecha, lunesDeSemana, NOMBRE_DIA, rangoSemana, rangoSemanaLargo, sumarDias } from "@/lib/fechas";
 import { DIAS_LABORABLES } from "@/lib/types";
 import type { Grupo, Tramo } from "@/lib/types";
 import { miValoracion, puedeValorar } from "@/lib/confianza";
 import { turnosDeHoyComoConductor } from "@/lib/viaje";
+import { useOcupado } from "@/lib/useOcupado";
 import DialogoConductor, { type Seleccion } from "./DialogoConductor";
 import DialogoValorar, { etiquetaViaje, type ViajeAValorar } from "./DialogoValorar";
 import EditorHorario from "./EditorHorario";
@@ -26,9 +27,9 @@ interface Props {
 }
 
 export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
-  const { asignarConductor, repartirSemana, editarHorarioGrupo, refrescarEstados } = useStore.getState();
+  const { asignarConductor, repartirSemana, editarHorarioGrupo } = useStore.getState();
   const [ahora] = useState(() => new Date());
   const hoy = fechaLocal(ahora);
   const lunes = sumarDias(fechaLocal(lunesDeSemana(ahora)), semana * 7);
@@ -40,11 +41,8 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
   const opener = useRef<HTMLElement | null>(null);
   const [sel, setSel] = useState<Seleccion | null>(null);
   const [valorando, setValorando] = useState<ViajeAValorar | null>(null);
+  const [ocupado, ejecutar] = useOcupado();
   const valorar = useStore((s) => s.valorar);
-
-  useEffect(() => {
-    refrescarEstados();
-  }, [refrescarEstados]);
 
   const miembros = miembrosDeGrupo(data, usuarioId, grupo.id);
   const turnos = turnosDeGrupo(data, usuarioId, grupo.id, lunes);
@@ -63,9 +61,11 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
 
   const repartir = () => {
     if (!window.confirm(`Se sustituirán las asignaciones pendientes de la semana ${rangoSemanaLargo(lunes)} por un reparto equilibrado. ¿Repartir automáticamente?`)) return;
-    const r = repartirSemana(grupo.id, lunes);
-    setError(r.error ?? "");
-    setMensaje(r.error ? "" : r.asignados === 0 ? "No hay viajes por repartir esta semana." : `${r.asignados} ${r.asignados === 1 ? "viaje repartido" : "viajes repartidos"}`);
+    void ejecutar(async () => {
+      const r = await repartirSemana(grupo.id, lunes);
+      setError(r.error ?? "");
+      setMensaje(r.error ? "" : r.asignados === 0 ? "No hay viajes por repartir esta semana." : `${r.asignados} ${r.asignados === 1 ? "viaje repartido" : "viajes repartidos"}`);
+    });
   };
   const cerrarEditor = () => {
     setEditando(false);
@@ -169,7 +169,7 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
       </ul>
 
       <div className="mt-3 flex flex-col gap-2">
-        <button type="button" onClick={repartir} className="boton-secundario">
+        <button type="button" onClick={repartir} aria-disabled={ocupado || undefined} className="boton-secundario">
           <Shuffle size={18} aria-hidden /> Repartir automáticamente
         </button>
         <p role="status" className="font-medium text-marca-oscuro">{mensaje}</p>
@@ -185,8 +185,8 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
         <EditorHorario
           grupo={grupo}
           onCancelar={cerrarEditor}
-          onGuardar={(h) => {
-            const r = editarHorarioGrupo(grupo.id, h);
+          onGuardar={async (h) => {
+            const r = await editarHorarioGrupo(grupo.id, h);
             if (!r.error) {
               cerrarEditor();
               setMensaje("Horario guardado");
@@ -199,7 +199,7 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
 
       <DialogoValorar
         viaje={valorando}
-        onEnviar={(turnoId, estrellas, comentario) => valorar(turnoId, estrellas, comentario).error}
+        onEnviar={async (turnoId, estrellas, comentario) => (await valorar(turnoId, estrellas, comentario)).error}
         onCerrar={(sigue) => {
           // El botón "Valorar" ya no existe: el foco pasa a "Valorado ★n" de esa franja.
           const turnoId = valorando?.turnoId;
@@ -213,9 +213,9 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
         grupo={grupo}
         miembros={miembros}
         yoId={yoId}
-        onElegir={(familiaId) => {
+        onElegir={async (familiaId) => {
           if (!sel) return;
-          const r = asignarConductor(grupo.id, sel.fecha, sel.tramo, familiaId);
+          const r = await asignarConductor(grupo.id, sel.fecha, sel.tramo, familiaId);
           if (!r.error) setMensaje("");
           return r.error;
         }}

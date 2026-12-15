@@ -79,6 +79,8 @@ export interface MensajeVista {
   fecha: string;
   autorNombre: string;
   esMio: boolean;
+  /** Respuesta automática de la demo: la UI la marca como tal. */
+  simulado?: true;
 }
 
 export function mensajesDe(data: DemoData, usuarioId: string | null, conversacionId: string): MensajeVista[] {
@@ -87,14 +89,14 @@ export function mensajesDe(data: DemoData, usuarioId: string | null, conversacio
   return data.mensajes
     .filter((m) => m.conversacionId === conversacionId)
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .map((m) => ({ id: m.id, texto: m.texto, fecha: m.fecha, autorNombre: nombreDe(data, m.autorFamiliaId), esMio: m.autorFamiliaId === yo.id }));
+    .map((m) => ({ id: m.id, texto: m.texto, fecha: m.fecha, autorNombre: nombreDe(data, m.autorFamiliaId), esMio: m.autorFamiliaId === yo.id, ...(m.simulado ? { simulado: true as const } : {}) }));
 }
 
-function anadir(data: DemoData, autorFamiliaId: string, conversacionId: string, texto: string, ahora: Date): DemoData {
+function anadir(data: DemoData, autorFamiliaId: string, conversacionId: string, texto: string, ahora: Date, simulado = false): DemoData {
   const base = `msg-${ahora.getTime().toString(36)}`;
   let id = base;
   for (let n = 2; data.mensajes.some((m) => m.id === id); n++) id = `${base}-${n}`;
-  return { ...data, mensajes: [...data.mensajes, { id, conversacionId, autorFamiliaId, texto, fecha: ahora.toISOString() }] };
+  return { ...data, mensajes: [...data.mensajes, { id, conversacionId, autorFamiliaId, texto, fecha: ahora.toISOString(), ...(simulado ? { simulado: true as const } : {}) }] };
 }
 
 export function enviarMensaje(data: DemoData, usuarioId: string | null, conversacionId: string, texto: string, ahora: Date): Resultado {
@@ -119,17 +121,18 @@ export function elegirRespuesta(texto: string, rnd: () => number = Math.random):
 }
 
 /** Otra familia de la conversación que pueda contestar (en grupo, la primera validada distinta de la usuaria). */
-export function autorRespuesta(data: DemoData, conversacionId: string, usuarioId: string | null): Familia | null {
+/** `permitida` limita quién puede contestar (el servidor solo deja las familias del seed, nunca las registradas por personas). */
+export function autorRespuesta(data: DemoData, conversacionId: string, usuarioId: string | null, permitida: (f: Familia) => boolean = () => true): Familia | null {
   const yo = miFamilia(data, usuarioId);
   if (!yo || !puedeVerConversacion(data, usuarioId, conversacionId)) return null;
   const ids = conversacionId.startsWith("grupo:") ? (data.grupos.find((g) => g.id === conversacionId.slice(6))?.familiaIds ?? []) : (parteDm(conversacionId) ?? []);
-  return ids.map((id) => data.familias.find((f) => f.id === id)).find((f): f is Familia => validada(f) && f.id !== yo.id && f.colegioId === yo.colegioId) ?? null;
+  return ids.map((id) => data.familias.find((f) => f.id === id)).find((f): f is Familia => validada(f) && f.id !== yo.id && f.colegioId === yo.colegioId && permitida(f)) ?? null;
 }
 
 /** Añade la respuesta simulada solo si esa familia puede ver la conversación. */
 export function responderSimulado(data: DemoData, conversacionId: string, autorFamiliaId: string, texto: string, ahora: Date): DemoData {
   const u = data.usuarios.find((x) => x.familiaId === autorFamiliaId);
-  return u && puedeVerConversacion(data, u.id, conversacionId) ? anadir(data, autorFamiliaId, conversacionId, texto, ahora) : data;
+  return u && puedeVerConversacion(data, u.id, conversacionId) ? anadir(data, autorFamiliaId, conversacionId, texto, ahora, true) : data;
 }
 
 /** "ahora", "hace 5 min", "hace 2 h", "ayer", "hace 3 días", "14 dic". */

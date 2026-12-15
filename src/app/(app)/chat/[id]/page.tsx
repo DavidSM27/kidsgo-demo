@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Send } from "lucide-react";
 import CabeceraAtras from "@/components/CabeceraAtras";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { cabeceraConversacion, etiquetaDia, MAX_MENSAJE, mensajesDe } from "@/lib/chat";
 import { fechaLocal, horaLocal } from "@/lib/fechas";
+import { useOcupado } from "@/lib/useOcupado";
 
 // shortcut: /chat/%ZZ da 500 porque Next falla al decodificar el parámetro antes de llegar aquí; no se arregla sin middleware; añadir middleware si se publica.
 const decodificar = (s: string) => {
@@ -21,13 +22,14 @@ const decodificar = (s: string) => {
 export default function Conversacion() {
   const params = useParams<{ id: string }>();
   const id = decodificar(params.id);
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const escribiendo = useStore((s) => s.escribiendo[id]);
   const enviar = useStore((s) => s.enviarMensaje);
   const [ahora] = useState(() => new Date());
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
+  const [enviando, ejecutar] = useOcupado();
   const logRef = useRef<HTMLDivElement>(null);
   const campoRef = useRef<HTMLTextAreaElement>(null);
 
@@ -52,12 +54,14 @@ export default function Conversacion() {
     );
   }
 
-  const enviarTexto = () => {
-    const r = enviar(id, texto);
-    setError(r.error ?? "");
-    if (!r.error) setTexto("");
-    campoRef.current?.focus();
-  };
+  const enviarTexto = () =>
+    ejecutar(async () => {
+      const enviado = texto;
+      const r = await enviar(id, enviado);
+      setError(r.error ?? "");
+      if (!r.error) setTexto((t) => (t === enviado ? "" : t)); // no borra lo que se haya escrito mientras se enviaba
+      campoRef.current?.focus();
+    });
   const vacio = texto.trim() === "";
 
   return (
@@ -89,6 +93,7 @@ export default function Conversacion() {
                 <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${m.esMio ? "rounded-br-md bg-marca text-white" : "rounded-bl-md bg-white shadow-sm"}`}>
                   {!m.esMio && cabecera.tipo === "grupo" && <p className="text-xs font-semibold text-marca-oscuro">{m.autorNombre}</p>}
                   <p className="whitespace-pre-wrap break-words">{m.texto}</p>
+                  {m.simulado && <p className={`mt-0.5 text-xs font-semibold ${m.esMio ? "text-white" : "text-marca-oscuro"}`}>Respuesta automática</p>}
                   <p className={`mt-0.5 text-right text-xs ${m.esMio ? "text-white" : "text-tinta-suave"}`}>{horaLocal(new Date(m.fecha))}</p>
                 </div>
               </div>
@@ -130,7 +135,7 @@ export default function Conversacion() {
             placeholder="Escribe un mensaje"
             className="field-sizing-content max-h-32 min-h-11 flex-1 resize-none rounded-2xl border-2 border-black/15 px-3 py-2 focus:border-marca focus:outline-none"
           />
-          <button type="submit" disabled={vacio} aria-label="Enviar mensaje" className="boton size-11 shrink-0 px-0">
+          <button type="submit" disabled={vacio} aria-disabled={enviando || undefined} aria-label="Enviar mensaje" className="boton size-11 shrink-0 px-0">
             <Send size={20} aria-hidden />
           </button>
         </div>

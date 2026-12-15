@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Star } from "lucide-react";
 import { leerFecha, NOMBRE_DIA, diaDeFecha } from "@/lib/fechas";
 import { MAX_COMENTARIO } from "@/lib/confianza";
+import { useOcupado } from "@/lib/useOcupado";
 import type { Tramo } from "@/lib/types";
 
 export interface ViajeAValorar {
@@ -22,7 +23,7 @@ export function etiquetaViaje(fecha: string, tramo: Tramo): string {
 interface Props {
   viaje: ViajeAValorar | null;
   /** Devuelve el error si no se puede; si va bien, el diálogo muestra la confirmación. */
-  onEnviar: (turnoId: string, estrellas: number, comentario: string) => string | undefined;
+  onEnviar: (turnoId: string, estrellas: number, comentario: string) => Promise<string | undefined>;
   /** Se llama siempre que se cierra. Si el botón que lo abrió sigue en pantalla, el foco ya está en él; si no, el padre debe llevar el foco a un respaldo. */
   onCerrar: (abridorSigueEnDom: boolean) => void;
 }
@@ -32,6 +33,7 @@ function Formulario({ viaje, onEnviar, cerrar }: { viaje: ViajeAValorar; onEnvia
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState("");
   const [enviado, setEnviado] = useState(false);
+  const [ocupado, ejecutar] = useOcupado();
   const id = useId();
   const botonCerrar = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -41,9 +43,11 @@ function Formulario({ viaje, onEnviar, cerrar }: { viaje: ViajeAValorar; onEnvia
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
     if (!estrellas) return setError("Elige de 1 a 5 estrellas.");
-    const r = onEnviar(viaje.turnoId, estrellas, comentario);
-    if (r) setError(r);
-    else setEnviado(true);
+    void ejecutar(async () => {
+      const r = await onEnviar(viaje.turnoId, estrellas, comentario);
+      if (r) setError(r);
+      else setEnviado(true);
+    });
   };
 
   return (
@@ -80,7 +84,7 @@ function Formulario({ viaje, onEnviar, cerrar }: { viaje: ViajeAValorar; onEnvia
           <p id={`${id}-cuenta`} className="text-right text-sm text-tinta-suave">{comentario.length}/{MAX_COMENTARIO}</p>
           {error && <p role="alert" className="font-medium text-red-800">{error}</p>}
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="submit" className="boton">Enviar</button>
+            <button type="submit" aria-disabled={ocupado || undefined} className="boton">Enviar</button>
             <button type="button" onClick={cerrar} className="boton-secundario">Cancelar</button>
           </div>
         </form>

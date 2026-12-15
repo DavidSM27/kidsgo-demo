@@ -2,17 +2,19 @@
 
 import { useId, useState } from "react";
 import { LETRA_DIA, NOMBRE_DIA } from "@/lib/fechas";
+import { useOcupado } from "@/lib/useOcupado";
 import { DIAS_LABORABLES } from "@/lib/types";
 import type { Dia, Grupo } from "@/lib/types";
 
 /** Días (botones que se activan) y horas del grupo, con validación y mensajes asociados a cada campo. */
-export default function EditorHorario({ grupo, onGuardar, onCancelar }: { grupo: Grupo; onGuardar: (h: { dias: Dia[]; horaIda: string; horaVuelta: string }) => string | undefined; onCancelar: () => void }) {
+export default function EditorHorario({ grupo, onGuardar, onCancelar }: { grupo: Grupo; onGuardar: (h: { dias: Dia[]; horaIda: string; horaVuelta: string }) => Promise<string | undefined>; onCancelar: () => void }) {
   const id = useId();
   const [dias, setDias] = useState<Dia[]>(grupo.dias);
   const [ida, setIda] = useState(grupo.horaIda);
   const [vuelta, setVuelta] = useState(grupo.horaVuelta);
   const [intento, setIntento] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState("");
+  const [ocupado, ejecutar] = useOcupado();
   const errDias = !dias.length ? "Elige al menos un día." : "";
   const errIda = ida ? "" : "Indica la hora de ida.";
   const errVuelta = !vuelta ? "Indica la hora de vuelta." : ida && vuelta <= ida ? "La hora de vuelta debe ser posterior a la de ida." : "";
@@ -21,7 +23,7 @@ export default function EditorHorario({ grupo, onGuardar, onCancelar }: { grupo:
     e.preventDefault();
     setIntento(true);
     if (errDias || errIda || errVuelta) return;
-    setErrorGuardar(onGuardar({ dias, horaIda: ida, horaVuelta: vuelta }) ?? "");
+    void ejecutar(async () => setErrorGuardar((await onGuardar({ dias, horaIda: ida, horaVuelta: vuelta })) ?? ""));
   };
   const hora = (clave: string, texto: string, valor: string, set: (v: string) => void, err: string) => (
     <div>
@@ -58,7 +60,7 @@ export default function EditorHorario({ grupo, onGuardar, onCancelar }: { grupo:
       <p className="mt-2 text-xs text-tinta-suave">Si quitas un día, se borran sus turnos por hacer.</p>
       {errorGuardar && <p role="alert" className="mt-2 font-medium text-red-800">{errorGuardar}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="submit" className="boton">Guardar horario</button>
+        <button type="submit" aria-disabled={ocupado || undefined} className="boton">Guardar horario</button>
         <button type="button" onClick={onCancelar} className="boton-secundario">Cancelar</button>
       </div>
     </form>

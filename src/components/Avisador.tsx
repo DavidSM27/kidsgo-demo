@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import IconoAviso from "@/components/IconoAviso";
-import { horaLocal } from "@/lib/fechas";
+import { esReciente, horaLocal } from "@/lib/fechas";
 import { lanzarNotificacion } from "@/lib/notificaciones";
-import { useHidratado, useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { avisosVisibles, type AvisoVisible } from "@/lib/viaje";
 
 const MAX_TOASTS = 3;
@@ -43,16 +43,16 @@ function Toast({ aviso, onCerrar }: { aviso: AvisoVisible; onCerrar: (id: string
   );
 }
 
-/** Toasts con los avisos nuevos (también los que llegan desde otra pestaña). Los que ya existían al abrir no se muestran. */
+/** Toasts con los avisos nuevos (también los que llegan desde otro dispositivo por el sondeo). Los que ya existían al abrir no se muestran, ni se repiten en las lecturas completas. */
 export default function Avisador({ onCantidad }: { onCantidad?: (n: number) => void }) {
-  const hidratado = useHidratado();
-  const data = useStore((s) => s.data);
+  const cargado = useStore((s) => s.cargado);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const vistos = useRef<{ usuarioId: string | null; ids: Set<string> } | null>(null);
   const [toasts, setToasts] = useState<AvisoVisible[]>([]);
 
   useEffect(() => {
-    if (!hidratado) return;
+    if (!cargado) return;
     const avisos = avisosVisibles(data, usuarioId);
     if (!vistos.current || vistos.current.usuarioId !== usuarioId) {
       vistos.current = { usuarioId, ids: new Set(avisos.map((a) => a.id)) };
@@ -62,12 +62,13 @@ export default function Avisador({ onCantidad }: { onCantidad?: (n: number) => v
     const { ids } = vistos.current;
     const nuevos = avisos.filter((a) => !ids.has(a.id)).reverse(); // el más antiguo primero
     // Los que son de mis propias acciones como conductor no avisan (el historial sí los muestra).
-    const paraAvisar = nuevos.filter((a) => !a.conductor || a.simulado);
+    // Y solo de lo reciente: al entrar en un grupo existente no deben saltar sus avisos antiguos.
+    const paraAvisar = nuevos.filter((a) => (!a.conductor || a.simulado) && esReciente(a.fecha));
     for (const a of nuevos) ids.add(a.id);
     if (!paraAvisar.length) return;
     for (const a of paraAvisar) lanzarNotificacion(usuarioId!, `${a.texto} · ${a.grupoNombre}${a.simulado ? " (simulación)" : ""}`, a.id);
     setToasts((prev) => [...prev, ...paraAvisar].slice(-MAX_TOASTS));
-  }, [hidratado, data, usuarioId]);
+  }, [cargado, data, usuarioId]);
 
   useEffect(() => onCantidad?.(toasts.length), [toasts.length, onCantidad]);
 

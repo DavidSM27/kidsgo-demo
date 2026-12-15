@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import SincronizarPestanas from "@/components/SincronizarPestanas";
+import Sincronizador from "@/components/Sincronizador";
 
 export const metadata: Metadata = {
   // Sin `title` aquí: cada página pone el suyo con <title> ("Sección · KidsGo") y el de los metadatos ganaría siempre.
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="md:flex md:min-h-dvh md:items-center md:justify-center">
         {/* Marco de móvil: pantalla completa en móvil, 390x844 centrado en escritorio. */}
         <div className="marco-movil relative flex h-dvh w-full flex-col overflow-hidden bg-fondo md:h-[844px] md:max-h-[calc(100dvh-2rem)] md:w-[390px] md:rounded-[2.5rem] md:shadow-2xl md:ring-8 md:ring-white">
-          <SincronizarPestanas />
+          <Sincronizador />
           {children}
         </div>
       </body>

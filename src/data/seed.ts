@@ -1,3 +1,4 @@
+import { CURSOS } from "@/lib/cursos";
 import type {
   Aviso,
   Colegio,
@@ -20,6 +21,15 @@ import { textoAviso } from "@/lib/viaje";
 
 // Todos los datos son ficticios.
 
+/** Súbela cada vez que cambie DemoData o el seed: descarta los datos guardados antiguos (cliente y servidor). */
+export const SEED_VERSION = 12;
+
+/**
+ * Hash scrypt (formato scrypt$sal$hash, ver server/claves.ts) de la contraseña pública de las cuentas de la demo, "demo1234"
+ * (está en el README). Precalculado para no hacer decenas de scrypt en cada seed.
+ */
+export const HASH_DEMO1234 = "scrypt$6b6964736b69647367302d64656d6f31$5f2e3ececf4f6def6956d4833ce28ca4ef3434258bbabb837ef073e3025d7e1eb1a775eac8e4d01f9f50eed10ec08f16512392fa829058e0c17c938147be8d03";
+
 function mulberry32(a: number) {
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -33,7 +43,6 @@ const DIAS: Dia[] = ["lun", "mar", "mie", "jue", "vie"];
 const NOMBRES = ["Laura", "Carlos", "Marta", "Javier", "Elena", "Pablo", "Lucía", "David", "Sara", "Alberto", "Cristina", "Miguel", "Raquel", "Sergio", "Patricia", "Andrés", "Nuria", "Rubén", "Irene", "Óscar", "Beatriz", "Hugo", "Ana", "Diego"];
 const APELLIDOS = ["García", "Martínez", "López", "Sánchez", "Pérez", "Gómez", "Fernández", "Ruiz", "Díaz", "Moreno", "Muñoz", "Álvarez", "Romero", "Navarro", "Torres", "Domínguez", "Gil", "Vázquez", "Serrano", "Ramos", "Blanco", "Molina", "Castro", "Ortega"];
 const NOMBRES_HIJOS = ["Lucas", "Martina", "Hugo", "Sofía", "Daniel", "Valeria", "Mateo", "Julia", "Álex", "Carla", "Leo", "Emma", "Pau", "Noa", "Adrián", "Alba", "Izan", "Lola", "Gael", "Vera"];
-export const CURSOS = ["Infantil 3 años", "Infantil 4 años", "Infantil 5 años", "1º Primaria", "2º Primaria", "3º Primaria", "4º Primaria", "5º Primaria", "6º Primaria"];
 
 const MUNICIPIOS: Municipio[] = [
   { id: "collado-villalba", nombre: "Collado Villalba", centro: { lat: 40.634, lng: -4.005 } },
@@ -67,8 +76,10 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  * Desplaza turnos, avisos, valoraciones y mensajes las semanas transcurridas desde semanaBase y recalcula
  * el estado de los turnos (pasados: completado; el resto: pendiente). Avisos (con su `familiaId`) y valoraciones
  * de turnos que ya no están completados se eliminan, y los turnos simulados desaparecen con sus avisos.
+ * Con `soloIds` (servidor, datos compartidos) solo se tocan los elementos cuyo id está en ese conjunto (los del seed, ver `datosDelSeed`);
+ * lo que crean las personas (turnos, mensajes, avisos, valoraciones, simulaciones) no se mueve, ni se cambia, ni se borra.
  */
-export function alinearSemana(data: DemoData, hoy: Date): DemoData {
+export function alinearSemana(data: DemoData, hoy: Date, soloIds?: ReadonlySet<string>): DemoData {
   const lunes = lunesDeSemana(hoy);
   const dias = Math.round((lunes.getTime() - leerFecha(data.semanaBase).getTime()) / 86400000);
   if (dias === 0) return data;
@@ -79,27 +90,28 @@ export function alinearSemana(data: DemoData, hoy: Date): DemoData {
     d.setDate(d.getDate() + dias);
     return d.toISOString();
   };
-  const turnos = data.turnos.filter((t) => !t.simulado).map((t): Turno => {
+  const delSeed = (id: string) => !soloIds || soloIds.has(id);
+  const turnos = data.turnos.filter((t) => soloIds || !t.simulado).map((t): Turno => {
+    if (!delSeed(t.id)) return t;
     const fecha = sumarDias(t.fecha, dias);
     return { ...t, fecha, estado: fecha < hoyTxt ? "completado" : "pendiente" };
   });
-  const hechos = new Set(turnos.filter((t) => t.estado === "completado").map((t) => t.id));
+  const hechos = new Set(turnos.filter((t) => delSeed(t.id) && t.estado === "completado").map((t) => t.id));
   return {
     ...data,
     semanaBase: fechaLocal(lunes),
     turnos,
-    avisos: data.avisos.filter((a) => hechos.has(a.turnoId)).map((a) => ({ ...a, fecha: moverIso(a.fecha) })),
-    valoraciones: data.valoraciones.filter((v) => hechos.has(v.turnoId)).map((v) => ({ ...v, fecha: moverIso(v.fecha) })),
-    mensajes: data.mensajes.map((m) => ({ ...m, fecha: moverIso(m.fecha) })),
+    avisos: data.avisos.filter((a) => !delSeed(a.id) || hechos.has(a.turnoId)).map((a) => (delSeed(a.id) ? { ...a, fecha: moverIso(a.fecha) } : a)),
+    valoraciones: data.valoraciones.filter((v) => !delSeed(v.id) || hechos.has(v.turnoId)).map((v) => (delSeed(v.id) ? { ...v, fecha: moverIso(v.fecha) } : v)),
+    mensajes: data.mensajes.map((m) => (delSeed(m.id) ? { ...m, fecha: moverIso(m.fecha) } : m)),
   };
 }
 
-export function crearSeed(): DemoData {
+export function crearSeed(ahora = new Date()): DemoData {
   const rnd = mulberry32(20240915);
   const pick = <T,>(a: T[]): T => a[Math.floor(rnd() * a.length)];
   const entre = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
 
-  const ahora = new Date();
   const lunes = lunesDeSemana(ahora);
   const hoy = fechaLocal(ahora);
   const hace = (horas: number) => new Date(ahora.getTime() - horas * 3600_000).toISOString();
@@ -178,7 +190,7 @@ export function crearSeed(): DemoData {
       usuarios.push({
         id: `usr-${id}`,
         email,
-        password: "demo1234",
+        password: HASH_DEMO1234,
         rol: "familia",
         colegioId: colegio.id,
         familiaId: id,
@@ -188,7 +200,7 @@ export function crearSeed(): DemoData {
     usuarios.push({
       id: `usr-admin-${ci + 1}`,
       email: `direccion.${c.slug}@ejemplo.com`,
-      password: "demo1234",
+      password: HASH_DEMO1234,
       rol: "admin",
       colegioId: colegio.id,
       nombre: `Dirección ${c.nombre}`,
@@ -320,5 +332,26 @@ export function crearSeed(): DemoData {
     { id: "sol-3", deFamiliaId: "fam-1-1", aFamiliaId: "fam-1-12", colegioId: c1, estado: "pendiente", creadaEn: hace(8) },
   ];
 
-  return { semanaBase: fechaLocal(lunes), municipios: MUNICIPIOS.map((m) => ({ ...m, centro: { ...m.centro } })), colegios, usuarios, familias, solicitudes, grupos, turnos, mensajes, avisos, valoraciones };
+  return { seedVersion: SEED_VERSION, semanaBase: fechaLocal(lunes), municipios: MUNICIPIOS.map((m) => ({ ...m, centro: { ...m.centro } })), colegios, usuarios, familias, solicitudes, grupos, turnos, mensajes, avisos, valoraciones };
+}
+
+let delSeed: { elementos: Set<string>; familias: Set<string>; usuarios: Set<string> } | null = null;
+/**
+ * Ids que genera el seed. Los de turnos, mensajes y colegios no dependen de la fecha, pero sí los de avisos y valoraciones
+ * (solo existen para los turnos ya pasados), así que se juntan los de un seed creado cada día de la semana.
+ */
+export function datosDelSeed() {
+  if (!delSeed) {
+    const elementos = new Set<string>();
+    const familias = new Set<string>();
+    const usuarios = new Set<string>();
+    for (let i = 0; i < 7; i++) {
+      const d = crearSeed(new Date(2026, 0, 5 + i, 12));
+      for (const x of [...d.turnos, ...d.avisos, ...d.valoraciones, ...d.mensajes]) elementos.add(x.id);
+      d.familias.forEach((f) => familias.add(f.id));
+      d.usuarios.forEach((u) => usuarios.add(u.id));
+    }
+    delSeed = { elementos, familias, usuarios };
+  }
+  return delSeed;
 }

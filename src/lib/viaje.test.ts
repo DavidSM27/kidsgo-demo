@@ -4,7 +4,7 @@ import { recuentoViajes, turnosDeGrupo, proximoViaje } from "./acceso";
 import { actualizarEstados, MARGEN_AUTOCOMPLETAR_H, repartirSemana } from "./acciones";
 import { puedeValorar, valorar, viajesPorValorar } from "./confianza";
 import type { DemoData, Turno } from "./types";
-import { avisosPorDia, avisosVisibles, estadoViaje, limpiarSimulacion, limpiarSimulacionesAbiertas, progresoViaje, viajeSimulado, listaNombres, marcarEntrega, marcarLlegada, marcarRecogido, paradasDelTurno, pasoSimulacion, prepararSimulacion, textoAviso, turnosDeHoyComoConductor, viajeDelConductor } from "./viaje";
+import { avisosPorDia, avisosVisibles, estadoViaje, limpiarSimulacion, progresoViaje, viajeSimulado, listaNombres, marcarEntrega, marcarLlegada, marcarRecogido, paradasDelTurno, pasoSimulacion, prepararSimulacion, textoAviso, turnosDeHoyComoConductor, viajeDelConductor } from "./viaje";
 
 const D = (f: string, h = "00:00") => new Date(`${f}T${h}:00`);
 const HOY = "2030-01-09"; // miércoles
@@ -270,15 +270,6 @@ describe("revisión de la fase 6", () => {
     for (const f of ["fam-1-1", "fam-1-2", "fam-1-3"]) t = marcarRecogido(t, YO, "t1", f, AHORA).data;
     t = marcarLlegada(t, YO, "t1", AHORA).data;
     expect(t.avisos.filter((a) => a.tipo === "llegada_colegio").map((a) => a.familiaId)).toEqual([undefined]);
-  });
-  it("limpiarSimulacionesAbiertas quita las simuladas sin completar y deja el resto", () => {
-    const r = prepararSimulacion({ ...base(), turnos: [] }, YO, G, AHORA);
-    const conAviso = pasoSimulacion(r.data, r.turnoId!, { tipo: "recogida", familiaId: "fam-1-1" }, AHORA);
-    const limpio = limpiarSimulacionesAbiertas({ ...conAviso, turnos: [...conAviso.turnos, turno({ id: "real" })] });
-    expect(limpio.turnos.map((t) => t.id)).toEqual(["real"]);
-    expect(limpio.avisos).toHaveLength(0);
-    const hecha = pasoSimulacion(pasoSimulacion(conAviso, r.turnoId!, { tipo: "llegada" }, AHORA), "x", { tipo: "llegada" }, AHORA);
-    expect(limpiarSimulacionesAbiertas(hecha)).toBe(hecha); // completada: se conserva
   });
   it("progreso del viaje sin nombres de otras familias", () => {
     const r = prepararSimulacion({ ...base(), turnos: [] }, YO, G, AHORA);

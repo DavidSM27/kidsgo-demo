@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Pause, Play, RotateCcw, Square } from "lucide-react";
 import IconoAviso from "@/components/IconoAviso";
 import MapaRuta from "@/components/mapa/MapaRutaDinamico";
-import { useStore } from "@/lib/store";
+import { limpiarSimulacionAlSalir, useData, useStore } from "@/lib/store";
 import { gruposVisibles, miFamilia, usuarioActual } from "@/lib/acceso";
 import { horaLocal } from "@/lib/fechas";
 import { distanciaKm } from "@/lib/geo";
@@ -36,7 +36,7 @@ function posicion(ruta: LatLng[], acumulada: number[], d: number): LatLng {
 }
 
 export default function Presentacion() {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const grupos = miFamilia(data, usuarioId) ? gruposVisibles(data, usuarioId) : [];
   const [elegido, setElegido] = useState("");
@@ -45,8 +45,12 @@ export default function Presentacion() {
   const [sim, setSim] = useState<Simulacion | null>(null);
   const [coche, setCoche] = useState<LatLng | undefined>();
   const [error, setError] = useState("");
+  const [preparando, setPreparando] = useState(false);
+  const ocupadoRef = useRef(false); // preparando o deteniendo: una operación de simulación a la vez
+  const montado = useRef(false);
   const transcurrido = useRef(0); // ms de simulación (no avanza en pausa)
-  const siguiente = useRef(0); // próxima parada por alcanzar
+  const siguiente = useRef(0); // próxima parada por alcanzar (solo avanza cuando el servidor confirma el paso)
+  const pasoEnCurso = useRef(false); // un paso a la vez, en orden
   const faseRef = useRef<Fase>("inicio");
   const simRef = useRef<Simulacion | null>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -59,12 +63,19 @@ export default function Presentacion() {
   });
 
   // Al salir de la página, una simulación a medias se borra; una terminada se queda en el historial.
-  useEffect(
-    () => () => {
-      if (simRef.current && faseRef.current !== "terminado") useStore.getState().limpiarSimulacion(simRef.current.grupoId);
-    },
-    [],
-  );
+  // Al cerrar o recargar la pestaña no hay desmontaje fiable: `pagehide` pide el borrado con `keepalive`.
+  useEffect(() => {
+    montado.current = true;
+    const alOcultar = () => {
+      if (simRef.current && faseRef.current !== "terminado") limpiarSimulacionAlSalir(simRef.current.grupoId);
+    };
+    window.addEventListener("pagehide", alOcultar);
+    return () => {
+      montado.current = false;
+      window.removeEventListener("pagehide", alOcultar);
+      if (simRef.current && faseRef.current !== "terminado") void useStore.getState().limpiarSimulacion(simRef.current.grupoId);
+    };
+  }, []);
 
   // Foco: al terminar, en "Repetir"; al detener, en el encabezado (los botones que tenía han desaparecido).
   useEffect(() => {
@@ -83,19 +94,26 @@ export default function Presentacion() {
     const total = acumulada[acumulada.length - 1] || 1;
     let ultimo = performance.now();
     let id = 0;
+    // Cada paso es una petición. Si falla, se pausa y al reanudar se reintenta el mismo paso.
+    const enviarPaso = async (i: number) => {
+      pasoEnCurso.current = true;
+      const { pasoSimulacion } = useStore.getState();
+      const familiaId = familias[i];
+      const r = i === ruta.length - 1 ? await pasoSimulacion(turnoId, { tipo: "llegada" }) : familiaId ? await pasoSimulacion(turnoId, { tipo: "recogida", familiaId }) : {};
+      pasoEnCurso.current = false;
+      if (simRef.current?.turnoId !== turnoId) return; // la simulación cambió mientras tanto
+      if (r.error) {
+        setError(r.error);
+        setFase("pausado");
+      } else siguiente.current = i + 1;
+    };
     const frame = (ahora: number) => {
       transcurrido.current += ahora - ultimo;
       ultimo = ahora;
       const k = Math.min(Math.floor(transcurrido.current / SALTO_MS), ruta.length - 1);
       const d = reducido ? acumulada[k] : Math.min(transcurrido.current / DURACION_MS, 1) * total; // velocidad constante: tiempo proporcional a la distancia
       setCoche(reducido ? ruta[k] : posicion(ruta, acumulada, d));
-      const { pasoSimulacion } = useStore.getState();
-      while (siguiente.current < ruta.length && d >= acumulada[siguiente.current]) {
-        const i = siguiente.current++;
-        const familiaId = familias[i];
-        if (i === ruta.length - 1) pasoSimulacion(turnoId, { tipo: "llegada" });
-        else if (familiaId) pasoSimulacion(turnoId, { tipo: "recogida", familiaId });
-      }
+      if (!pasoEnCurso.current && siguiente.current < ruta.length && d >= acumulada[siguiente.current]) void enviarPaso(siguiente.current);
       if (siguiente.current >= ruta.length) setFase("terminado");
       else id = requestAnimationFrame(frame);
     };
@@ -103,14 +121,24 @@ export default function Presentacion() {
     return () => cancelAnimationFrame(id);
   }, [fase, sim]);
 
-  const empezar = () => {
+  const empezar = async () => {
+    if (ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    setPreparando(true);
     const { prepararSimulacion, limpiarSimulacion } = useStore.getState();
-    if (sim && fase !== "terminado") limpiarSimulacion(sim.grupoId);
-    const r = prepararSimulacion(grupoId);
-    const { data: d, usuarioId: u } = useStore.getState();
-    const viaje = r.turnoId ? viajeSimulado(d, u, r.turnoId) : null;
+    // `prepararSimulacion` ya borra la simulación anterior del grupo: no hace falta (ni conviene) limpiar antes.
+    const r = await prepararSimulacion(grupoId);
+    const { vista: d, usuarioId: u } = useStore.getState();
+    const viaje = r.turnoId && d ? viajeSimulado(d, u, r.turnoId) : null;
+    ocupadoRef.current = false;
+    if (!montado.current) {
+      // Se salió de la página mientras se preparaba: la simulación recién creada no debe quedarse.
+      if (r.turnoId) void limpiarSimulacion(grupoId);
+      return;
+    }
+    setPreparando(false);
     if (!r.turnoId || !viaje) {
-      if (r.turnoId) limpiarSimulacion(grupoId); // se creó el turno pero no se puede mostrar: no se deja a medias
+      if (r.turnoId) void limpiarSimulacion(grupoId); // se creó el turno pero no se puede mostrar: no se deja a medias
       setError(r.error ?? "No se ha podido preparar la simulación.");
       return;
     }
@@ -123,7 +151,17 @@ export default function Presentacion() {
     setFase("corriendo");
   };
   const detener = () => {
-    if (sim) useStore.getState().limpiarSimulacion(sim.grupoId);
+    if (sim && !ocupadoRef.current) {
+      // Mientras se borra no se puede empezar otra: si no, el borrado podría llevarse la simulación nueva.
+      ocupadoRef.current = true;
+      setPreparando(true);
+      void useStore.getState().limpiarSimulacion(sim.grupoId).then((r) => {
+        ocupadoRef.current = false;
+        if (!montado.current) return;
+        setPreparando(false);
+        if (r.error) setError(r.error);
+      });
+    }
     setSim(null);
     setCoche(undefined);
     volverAlTitulo.current = true;
@@ -172,8 +210,8 @@ export default function Presentacion() {
             </label>
           )}
           {grupos.length === 1 && <p className="mt-4 font-semibold">Trayecto: <span className="font-normal">{grupos[0].nombre}</span></p>}
-          <button type="button" className="boton mt-4 min-h-14 w-full text-lg" onClick={empezar}>
-            <Play size={20} aria-hidden /> Empezar simulación
+          <button type="button" className="boton mt-4 min-h-14 w-full text-lg" aria-disabled={preparando || undefined} onClick={() => void empezar()}>
+            <Play size={20} aria-hidden /> {preparando ? "Preparando…" : "Empezar simulación"}
           </button>
           {error && <p role="alert" className="mt-2 font-medium text-red-800">{error}</p>}
         </>
@@ -183,22 +221,23 @@ export default function Presentacion() {
           <div className="mt-3">
             <MapaRuta puntos={sim!.puntos} colegio={viaje.colegio.ubicacion} colegioNombre={viaje.colegio.nombre} coche={coche} />
           </div>
+          {error && <p role="alert" className="mt-2 font-medium text-red-800">{error}</p>}
           <p role="status" className="mt-2 font-semibold text-marca-oscuro">
             {fase === "corriendo" ? "Simulación en marcha" : fase === "pausado" ? "Simulación en pausa" : "Simulación terminada: han llegado al colegio"}
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {fase === "terminado" ? (
               <>
-                <button ref={repetirRef} type="button" className="boton" onClick={empezar}><RotateCcw size={18} aria-hidden /> Repetir</button>
+                <button ref={repetirRef} type="button" className="boton" aria-disabled={preparando || undefined} onClick={() => void empezar()}><RotateCcw size={18} aria-hidden /> Repetir</button>
                 <Link href="/avisos" className="boton-secundario">Ver historial</Link>
               </>
             ) : (
               <>
-                <button type="button" className="boton" onClick={() => setFase(fase === "corriendo" ? "pausado" : "corriendo")}>
+                <button type="button" className="boton" onClick={() => { setError(""); setFase(fase === "corriendo" ? "pausado" : "corriendo"); }}>
                   {fase === "corriendo" ? <><Pause size={18} aria-hidden /> Pausar</> : <><Play size={18} aria-hidden /> Reanudar</>}
                 </button>
                 <button type="button" className="boton-secundario" onClick={detener}><Square size={18} aria-hidden /> Detener</button>
-                <button type="button" className="boton-secundario col-span-2" onClick={empezar}><RotateCcw size={18} aria-hidden /> Repetir</button>
+                <button type="button" className="boton-secundario col-span-2" aria-disabled={preparando || undefined} onClick={() => void empezar()}><RotateCcw size={18} aria-hidden /> Repetir</button>
               </>
             )}
           </div>

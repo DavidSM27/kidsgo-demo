@@ -4,7 +4,7 @@ import { BadgeCheck, Car, Star } from "lucide-react";
 import BotonEscribir from "@/components/chat/BotonEscribir";
 import { estaVerificada } from "@/lib/acceso";
 import { resumenValoraciones } from "@/lib/confianza";
-import { useStore } from "@/lib/store";
+import { useData } from "@/lib/store";
 import type { DiaCompatible } from "@/lib/emparejar";
 import type { Dia, Familia } from "@/lib/types";
 
@@ -27,7 +27,7 @@ function Chip({ d }: { d: DiaCompatible }) {
 /** Tarjeta de una familia. Nunca muestra nombres ni cursos de los hijos: solo cuántos son. */
 export default function FamiliaCard({ familia: f, distanciaKm, dias, children }: { familia: Familia; distanciaKm: number; dias: DiaCompatible[]; children?: React.ReactNode }) {
   const n = f.hijos.length;
-  const { media: m, num } = resumenValoraciones(useStore((s) => s.data), f.id);
+  const { media: m, num } = resumenValoraciones(useData(), f.id);
   const media = m.toFixed(1).replace(".", ",");
   return (
     <article className="rounded-2xl bg-white p-4 shadow-sm">

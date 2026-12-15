@@ -276,13 +276,6 @@ export function limpiarSimulacion(data: DemoData, grupoId: string): DemoData {
   return { ...data, turnos: data.turnos.filter((t) => !ids.has(t.id)), avisos: data.avisos.filter((a) => !ids.has(a.turnoId)) };
 }
 
-/** Quita los turnos simulados sin completar (de cualquier grupo) con sus avisos: una simulación a medias no sobrevive a un cambio de sesión. */
-export function limpiarSimulacionesAbiertas(data: DemoData): DemoData {
-  const ids = new Set(data.turnos.filter((t) => t.simulado && t.estado !== "completado").map((t) => t.id));
-  if (!ids.size) return data;
-  return { ...data, turnos: data.turnos.filter((t) => !ids.has(t.id)), avisos: data.avisos.filter((a) => !ids.has(a.turnoId)) };
-}
-
 /** Progreso de una ida, sin nombres de otras familias: "Parada 2 de 3 · recogida 17:08", "Camino del colegio…" o "Llegada 17:10". */
 export function progresoViaje(v: ViajeDelDia): string {
   const hora = (iso: string) => horaLocal(new Date(iso));

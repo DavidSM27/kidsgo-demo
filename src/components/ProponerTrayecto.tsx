@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { comparteGrupo, familiaDeUsuario, gruposVisibles, solicitudPendienteEntre, usuarioActual } from "@/lib/acceso";
+import { useOcupado } from "@/lib/useOcupado";
 import type { Familia } from "@/lib/types";
 
 /** Botón de la tarjeta: solicitud enviada (con cancelar), ya compartes trayecto o proponer. */
 export default function ProponerTrayecto({ familia }: { familia: Familia }) {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const enviar = useStore((s) => s.enviarSolicitud);
   const cancelar = useStore((s) => s.cancelarSolicitud);
@@ -18,6 +19,7 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
   const foco = useRef<"enviada" | "proponer" | null>(null); // a dónde llevar el foco tras el próximo cambio
   const [eleccion, setEleccion] = useState("nuevo");
   const [error, setError] = useState("");
+  const [ocupado, ejecutar] = useOcupado();
 
   const yo = familiaDeUsuario(data, usuarioActual(data, usuarioId));
   const pendiente = yo ? solicitudPendienteEntre(data, yo.id, familia.id) : undefined;
@@ -40,10 +42,14 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
         <span className="text-sm font-semibold text-marca-oscuro">Solicitud enviada</span>
         <button
           type="button"
-          onClick={() => {
-            foco.current = "proponer";
-            cancelar(pendiente.id);
-          }}
+          aria-disabled={ocupado || undefined}
+          onClick={() =>
+            ejecutar(async () => {
+              foco.current = "proponer";
+              const r = await cancelar(pendiente.id);
+              if (r.error) foco.current = null;
+            })
+          }
           className="boton-secundario"
         >
           Cancelar<span className="sr-only"> solicitud a {familia.progenitor.nombre}</span>
@@ -67,12 +73,14 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
   };
   const enviarYa = (e: React.FormEvent) => {
     e.preventDefault();
-    const r = enviar(familia.id, eleccion === "nuevo" ? undefined : eleccion);
-    if (r.error) setError(r.error);
-    else {
-      foco.current = "enviada";
-      dialogo.current?.close();
-    }
+    void ejecutar(async () => {
+      foco.current = "enviada"; // antes de la petición: la vista nueva llega con la respuesta
+      const r = await enviar(familia.id, eleccion === "nuevo" ? undefined : eleccion);
+      if (r.error) {
+        foco.current = null;
+        setError(r.error);
+      } else dialogo.current?.close();
+    });
   };
   const titulo = `Proponer trayecto a ${familia.progenitor.nombre}`;
 
@@ -95,10 +103,10 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
           </fieldset>
           {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
           <div className="mt-4 flex gap-3">
-            <button type="button" onClick={() => dialogo.current?.close()} className="boton-secundario flex-1">
+            <button type="button" aria-disabled={ocupado || undefined} onClick={() => !ocupado && dialogo.current?.close()} className="boton-secundario flex-1">
               Cerrar
             </button>
-            <button type="submit" className="boton flex-1">
+            <button type="submit" aria-disabled={ocupado || undefined} className="boton flex-1">
               Enviar solicitud
             </button>
           </div>

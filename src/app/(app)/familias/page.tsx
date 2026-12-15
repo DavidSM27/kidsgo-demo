@@ -7,10 +7,11 @@ import { List, Map as MapIcon, SlidersHorizontal } from "lucide-react";
 import AvisoEstado from "@/components/AvisoEstado";
 import FamiliaCard, { formatoKm } from "@/components/FamiliaCard";
 import ProponerTrayecto from "@/components/ProponerTrayecto";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, solicitudesRecibidas, usuarioActual } from "@/lib/acceso";
 import { candidatas, diasCompatibles, FILTROS_POR_DEFECTO, type Filtros } from "@/lib/emparejar";
 import { distanciaKm } from "@/lib/geo";
+import { useOcupado } from "@/lib/useOcupado";
 
 // Leaflet necesita window: el mapa se carga solo en el cliente.
 const MapaFamilias = dynamic(() => import("@/components/mapa/MapaFamilias"), {
@@ -25,7 +26,7 @@ const OPCIONES_COCHE: { valor: Filtros["coche"]; texto: string }[] = [
 ];
 
 export default function Familias() {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const responder = useStore((s) => s.responderSolicitud);
   const [vista, setVista] = useState<"lista" | "mapa">("lista");
@@ -33,6 +34,7 @@ export default function Familias() {
   const [abierto, setAbierto] = useState(false);
   const [elegida, setElegida] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; enlace?: boolean } | null>(null);
+  const [ocupado, ejecutar] = useOcupado();
 
   const avisoRef = useRef<HTMLParagraphElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -64,12 +66,13 @@ export default function Familias() {
     Number(filtros.maxKm !== FILTROS_POR_DEFECTO.maxKm) + Number(filtros.coche !== "todas") + Number(filtros.soloHorarioCompatible) + Number(filtros.soloVerificadas);
   const cambiar = (parcial: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...parcial }));
 
-  const responderA = (id: string, aceptar: boolean, invitacion: boolean) => {
-    const r = responder(id, aceptar);
-    if (r.error) setAviso({ texto: r.error });
-    else if (!aceptar) setAviso({ texto: "Solicitud rechazada." });
-    else setAviso({ texto: invitacion ? `¡Te has unido a ${r.grupoNombre}!` : "¡Grupo creado!", enlace: true });
-  };
+  const responderA = (id: string, aceptar: boolean, invitacion: boolean) =>
+    ejecutar(async () => {
+      const r = await responder(id, aceptar);
+      if (r.error) setAviso({ texto: r.error });
+      else if (!aceptar) setAviso({ texto: "Solicitud rechazada." });
+      else setAviso({ texto: invitacion ? `¡Te has unido a ${r.grupoNombre}!` : "¡Grupo creado!", enlace: true });
+    });
 
   return (
     <>
@@ -93,10 +96,10 @@ export default function Familias() {
                   <FamiliaCard familia={familia} distanciaKm={distanciaKm(yo.casa, familia.casa)} dias={diasCompatibles(yo, familia)}>
                     <p className="mb-2 text-sm font-medium">{s.grupoId ? `Te invita a su grupo "${grupoNombre ?? "de trayecto"}"` : "Propone crear un grupo nuevo contigo"}</p>
                     <div className="flex gap-3">
-                      <button type="button" onClick={() => responderA(s.id, true, !!s.grupoId)} className="boton flex-1">
+                      <button type="button" onClick={() => responderA(s.id, true, !!s.grupoId)} aria-disabled={ocupado || undefined} className="boton flex-1">
                         Aceptar<span className="sr-only"> a {familia.progenitor.nombre}</span>
                       </button>
-                      <button type="button" onClick={() => responderA(s.id, false, !!s.grupoId)} className="boton-secundario flex-1">
+                      <button type="button" onClick={() => responderA(s.id, false, !!s.grupoId)} aria-disabled={ocupado || undefined} className="boton-secundario flex-1">
                         Rechazar<span className="sr-only"> a {familia.progenitor.nombre}</span>
                       </button>
                     </div>

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Bell, CircleDashed, Clock, TriangleAlert } from "lucide-react";
 import AvisoEstado from "@/components/AvisoEstado";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { estaVerificada, familiaDeUsuario, usuarioActual } from "@/lib/acceso";
 import type { TipoVerificacion } from "@/lib/confianza";
 import { activarNotificaciones, guardarPreferenciaNotificaciones, permisoNotificaciones, preferenciaNotificaciones, type PermisoNotificaciones } from "@/lib/notificaciones";
+import { useOcupado } from "@/lib/useOcupado";
 import type { EstadoVerificacion } from "@/lib/types";
 
 const ESTADO: Record<EstadoVerificacion, { texto: string; Icono: typeof Clock; clase: string }> = {
@@ -24,7 +25,7 @@ const FILAS: { tipo: TipoVerificacion; texto: string }[] = [
 
 export default function Perfil() {
   const router = useRouter();
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuario = usuarioActual(data, useStore((s) => s.usuarioId));
   const salir = useStore((s) => s.salir);
   const reiniciarDemo = useStore((s) => s.reiniciarDemo);
@@ -34,6 +35,10 @@ export default function Perfil() {
   const usuarioId = useStore((s) => s.usuarioId) ?? "";
   const [aviso, setAviso] = useState("");
   const [fallo, setFallo] = useState(false);
+  const [ocupado, ejecutar] = useOcupado();
+  const [codigo, setCodigo] = useState("");
+  const [errorReinicio, setErrorReinicio] = useState("");
+  const [reiniciando, ejecutarReinicio] = useOcupado();
 
   // Se lee en el cliente tras montar: en el servidor no hay navegador.
   const [permiso, setPermiso] = useState<PermisoNotificaciones | null>(null);
@@ -90,13 +95,16 @@ export default function Perfil() {
                           type="button"
                           className="boton-secundario"
                           aria-label={`Subir documento: ${texto}`}
-                          onClick={() => {
-                            // Demo: no se sube ni se guarda ningún documento; solo cambia el estado.
-                            const r = solicitar(tipo);
-                            setAviso(r.error ?? `${texto}: enviado a revisión (simulado)`);
-                            setFallo(!!r.error);
-                            document.getElementById(`verif-${tipo}`)?.focus();
-                          }}
+                          aria-disabled={ocupado || undefined}
+                          onClick={() =>
+                            ejecutar(async () => {
+                              // Demo: no se sube ni se guarda ningún documento; solo cambia el estado.
+                              const r = await solicitar(tipo);
+                              setAviso(r.error ?? `${texto}: enviado a revisión (simulado)`);
+                              setFallo(!!r.error);
+                              document.getElementById(`verif-${tipo}`)?.focus();
+                            })
+                          }
                         >
                           Subir documento
                         </button>
@@ -138,18 +146,29 @@ export default function Perfil() {
         <button className="boton min-h-12 w-full text-lg" onClick={() => { salir(); router.replace("/"); }}>
           Cerrar sesión
         </button>
-        <button
-          className="boton-secundario min-h-12 w-full text-lg"
-          onClick={() => {
-            if (confirm("Se borrarán los cambios de la demo y volverá todo al principio. ¿Seguro?")) {
-              reiniciarDemo();
-              router.replace("/");
-            }
+      </div>
+      <section aria-labelledby="reiniciar" className="mt-6 rounded-2xl bg-white p-4 shadow-sm">
+        <h2 id="reiniciar" className="text-lg font-bold">Reiniciar demo</h2>
+        <p className="mt-1 text-sm text-tinta-suave">Borra lo que hayan hecho todas las personas que están probando la demo, en todos los dispositivos, y vuelve a los datos iniciales. Hace falta el código de reinicio.</p>
+        <form
+          className="mt-3 flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ejecutarReinicio(async () => {
+              const r = await reiniciarDemo(codigo);
+              if (r.error) setErrorReinicio(r.error);
+              else router.replace("/");
+            });
           }}
         >
-          Reiniciar demo
-        </button>
-      </div>
+          <div>
+            <label htmlFor="codigo-reinicio" className="font-medium">Código de reinicio</label>
+            <input id="codigo-reinicio" type="password" autoComplete="off" required value={codigo} onChange={(e) => { setCodigo(e.target.value); setErrorReinicio(""); }} aria-invalid={!!errorReinicio || undefined} aria-describedby={errorReinicio ? "error-reinicio" : undefined} className="mt-1 min-h-11 w-full rounded-xl border border-black/20 bg-white px-3" />
+          </div>
+          {errorReinicio && <p id="error-reinicio" role="alert" className="font-medium text-red-800">{errorReinicio}</p>}
+          <button type="submit" disabled={!codigo} aria-disabled={reiniciando || undefined} className="boton-secundario min-h-12 w-full text-lg">{reiniciando ? "Reiniciando…" : "Reiniciar demo"}</button>
+        </form>
+      </section>
     </>
   );
 }

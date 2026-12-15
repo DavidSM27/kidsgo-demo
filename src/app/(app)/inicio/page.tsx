@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Presentation } from "lucide-react";
 import AvisoEstado from "@/components/AvisoEstado";
 import IconoAviso from "@/components/IconoAviso";
 import DialogoValorar, { etiquetaViaje, type ViajeAValorar } from "@/components/trayecto/DialogoValorar";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, gruposVisibles, miFamilia, solicitudesPendientes, usuarioActual } from "@/lib/acceso";
 import { fechaLocal, horaLocal } from "@/lib/fechas";
 import { avisosPorDia, turnosDeHoyComoConductor } from "@/lib/viaje";
@@ -15,12 +15,11 @@ import { totalVerificacionesPendientes, viajesPorValorar } from "@/lib/confianza
 const MAX_VISIBLES = 3;
 
 export default function Inicio() {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuario = usuarioActual(data, useStore((s) => s.usuarioId));
   const familia = familiaDeUsuario(data, usuario);
   const colegio = data.colegios.find((c) => c.id === usuario?.colegioId);
   const usuarioId = useStore((s) => s.usuarioId);
-  const refrescarEstados = useStore((s) => s.refrescarEstados);
   const valorar = useStore((s) => s.valorar);
   const [ahora] = useState(() => new Date());
   const [verTodos, setVerTodos] = useState(false);
@@ -31,10 +30,6 @@ export default function Inicio() {
   const avisosHoy = avisosPorDia(data, usuarioId, fechaLocal(ahora));
   const enGrupo = !!miFamilia(data, usuarioId) && gruposVisibles(data, usuarioId).length > 0;
   const visibles = verTodos ? porValorar : porValorar.slice(0, MAX_VISIBLES);
-
-  useEffect(() => {
-    refrescarEstados(); // da por hechos los viajes cuya franja ya pasó
-  }, [refrescarEstados]);
 
   const esAdmin = usuario?.rol === "admin";
   const nSolicitudes = solicitudesPendientes(data, usuarioId).length;
@@ -129,7 +124,7 @@ export default function Inicio() {
       )}
       <DialogoValorar
         viaje={valorando}
-        onEnviar={(turnoId, estrellas, comentario) => valorar(turnoId, estrellas, comentario).error}
+        onEnviar={async (turnoId, estrellas, comentario) => (await valorar(turnoId, estrellas, comentario)).error}
         onCerrar={(sigue) => {
           setValorando(null);
           // El botón que abrió el diálogo ya no existe (el viaje está valorado): el foco pasa al título de la sección o, si ya no hay, al de la página.

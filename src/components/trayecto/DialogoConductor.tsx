@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { nombreCorto, puedeConducir } from "@/lib/acceso";
 import type { Miembro } from "@/lib/acceso";
+import { useOcupado } from "@/lib/useOcupado";
 import { leerFecha, NOMBRE_DIA } from "@/lib/fechas";
 import type { DemoData, Dia, Grupo, Tramo, Turno } from "@/lib/types";
 
@@ -20,7 +21,7 @@ interface Props {
   miembros: Miembro[];
   yoId?: string;
   /** Devuelve el error si no se puede; si va bien, el diálogo se cierra. */
-  onElegir: (familiaId: string | null) => string | undefined;
+  onElegir: (familiaId: string | null) => Promise<string | undefined>;
   /** Se llama siempre que se cierra (botón, Esc o tras elegir). */
   onCerrar: () => void;
 }
@@ -29,6 +30,13 @@ interface Props {
 export default function DialogoConductor({ sel, data, grupo, miembros, yoId, onElegir, onCerrar }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
+  const [ocupado, ejecutar] = useOcupado();
+  const elegir = (familiaId: string | null) =>
+    ejecutar(async () => {
+      const e = await onElegir(familiaId);
+      if (e) setError(e);
+      else ref.current?.close();
+    });
   useEffect(() => {
     const d = ref.current;
     if (sel && d && !d.open) d.showModal();
@@ -58,11 +66,8 @@ export default function DialogoConductor({ sel, data, grupo, miembros, yoId, onE
                   {p.ok ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        const e = onElegir(familia.id);
-                        if (e) setError(e);
-                        else ref.current?.close();
-                      }}
+                      aria-disabled={ocupado || undefined}
+                      onClick={() => elegir(familia.id)}
                       className={`min-h-11 w-full rounded-xl border-2 px-3 py-2 text-left ${sel.turno?.conductorFamiliaId === familia.id ? "border-marca bg-marca-suave" : "border-black/20"}`}
                     >
                       <span className="block font-semibold">{nombre}</span>
@@ -83,12 +88,9 @@ export default function DialogoConductor({ sel, data, grupo, miembros, yoId, onE
             {sel.turno ? (
               <button
                 type="button"
-                onClick={() => {
-                  const e = onElegir(null);
-                  if (e) setError(e);
-                  else ref.current?.close();
-                }}
-                className="min-h-11 rounded-xl border-2 border-red-700 font-semibold text-red-800 hover:bg-red-50"
+                aria-disabled={ocupado || undefined}
+                onClick={() => elegir(null)}
+                className="min-h-11 rounded-xl border-2 border-red-700 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-40 aria-disabled:opacity-40"
               >
                 Quitar conductor
               </button>

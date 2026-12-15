@@ -172,7 +172,7 @@ export function cancelarSolicitud(data: DemoData, usuarioId: string | null, soli
 // --- Organización del trayecto: solo las familias validadas miembros del grupo pueden cambiarlo ---
 
 const SIN_PERMISO = "Solo las familias del grupo pueden cambiar este trayecto.";
-const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function delGrupo(data: DemoData, usuarioId: string | null, grupoId: string): { yo: Familia; g: Grupo } | null {
   const yo = familiaDeUsuario(data, usuarioActual(data, usuarioId));

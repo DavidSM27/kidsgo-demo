@@ -6,20 +6,22 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock, Flag, School } from "lucide-react";
 import CabeceraAtras from "@/components/CabeceraAtras";
 import MapaRuta from "@/components/mapa/MapaRutaDinamico";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { horaLocal } from "@/lib/fechas";
 import { listaNombres, viajeDelConductor } from "@/lib/viaje";
+import { useOcupado } from "@/lib/useOcupado";
 
 const hora = (iso: string) => horaLocal(new Date(iso));
 
 export default function Viaje() {
   const { turnoId } = useParams<{ turnoId: string }>();
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const { marcarRecogido, marcarEntrega, marcarLlegada } = useStore.getState();
   const [ahora] = useState(() => new Date());
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+  const [ocupado, ejecutar] = useOcupado();
   const viaje = viajeDelConductor(data, usuarioId, turnoId, ahora);
   // Solo los puntos reales (la "salida del colegio" ya es el colegio del mapa), con identidad estable mientras no cambien.
   const reales = viaje?.paradas.filter((p) => p.punto.id !== "salida-colegio").map((p) => p.punto) ?? [];
@@ -47,17 +49,19 @@ export default function Viaje() {
   const faltan = conFamilia.filter((p) => !estado.recogidas[p.familiaId!]).length;
 
   // Tras cada acción el botón pulsado suele desaparecer: el foco pasa al mensaje de estado, que además se anuncia.
-  const resultado = (r: { error?: string }, ok: string) => {
-    setError(r.error ?? "");
-    setMensaje(r.error ? "" : ok);
-    estadoRef.current?.focus();
-  };
-  const recoger = (familiaId: string, nombres: string, plural: boolean) => resultado(marcarRecogido(turno.id, familiaId), `${nombres}: ${plural ? "recogidos" : "recogido/a"}. Se ha avisado a su familia.`);
+  const resultado = (f: () => Promise<{ error?: string }>, ok: string) =>
+    ejecutar(async () => {
+      const r = await f();
+      setError(r.error ?? "");
+      setMensaje(r.error ? "" : ok);
+      estadoRef.current?.focus();
+    });
+  const recoger = (familiaId: string, nombres: string, plural: boolean) => resultado(() => marcarRecogido(turno.id, familiaId), `${nombres}: ${plural ? "recogidos" : "recogido/a"}. Se ha avisado a su familia.`);
   // En la vuelta recoge a todos a la vez: la familia que se pasa no importa.
-  const salir = () => resultado(marcarRecogido(turno.id, conFamilia[0]?.familiaId ?? ""), "Has salido del colegio. Se ha avisado a las familias.");
+  const salir = () => resultado(() => marcarRecogido(turno.id, conFamilia[0]?.familiaId ?? ""), "Has salido del colegio. Se ha avisado a las familias.");
   const llegar = () => {
     if (ida && faltan > 0 && !window.confirm(`${faltan === 1 ? "Falta 1 familia" : `Faltan ${faltan} familias`} por recoger. ¿Llegar igualmente?`)) return;
-    resultado(marcarLlegada(turno.id), "Han llegado al colegio. Se ha avisado al grupo.");
+    resultado(() => marcarLlegada(turno.id), "Han llegado al colegio. Se ha avisado al grupo.");
   };
 
   return (
@@ -106,9 +110,10 @@ export default function Viaje() {
               {!hecho && !completado && p.familiaId && (ida || hanSalido) && (
                 <button
                   type="button"
-                  className="boton mt-2 w-full"
+                  className="boton mt-2 w-full aria-disabled:opacity-40"
+                  aria-disabled={ocupado || undefined}
                   aria-label={`${accion}: ${nombres} en ${p.punto.nombre}`}
-                  onClick={() => (ida ? recoger(p.familiaId!, nombres, plural) : resultado(marcarEntrega(turno.id, p.familiaId!), `${nombres}: ${plural ? "entregados" : "entregado/a"} en casa. Se ha avisado a su familia.`))}
+                  onClick={() => (ida ? recoger(p.familiaId!, nombres, plural) : resultado(() => marcarEntrega(turno.id, p.familiaId!), `${nombres}: ${plural ? "entregados" : "entregado/a"} en casa. Se ha avisado a su familia.`))}
                 >
                   {accion}
                 </button>
@@ -121,12 +126,12 @@ export default function Viaje() {
       {!completado && (
         <div className="mt-4">
           {ida ? (
-            <button type="button" className="boton min-h-14 w-full text-lg" onClick={llegar}>
+            <button type="button" className="boton min-h-14 w-full text-lg aria-disabled:opacity-40" aria-disabled={ocupado || undefined} onClick={llegar}>
               <Flag size={20} aria-hidden /> Llegada al colegio
             </button>
           ) : (
             !hanSalido && (
-              <button type="button" className="boton min-h-14 w-full text-lg" onClick={salir}>
+              <button type="button" className="boton min-h-14 w-full text-lg aria-disabled:opacity-40" aria-disabled={ocupado || undefined} onClick={salir}>
                 <School size={20} aria-hidden /> Salimos del colegio
               </button>
             )

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import CabeceraAtras from "@/components/CabeceraAtras";
 import IconoAviso from "@/components/IconoAviso";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { fechaLocal, horaLocal, leerFecha, sumarDias } from "@/lib/fechas";
 import { avisosPorDia, type AvisoVisible } from "@/lib/viaje";
 
@@ -17,7 +17,7 @@ function porViaje(avisos: AvisoVisible[]) {
 }
 
 export default function Avisos() {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const [hoy] = useState(() => fechaLocal(new Date()));
   const [dia, setDia] = useState(hoy);

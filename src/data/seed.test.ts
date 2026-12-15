@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { diasCompatibles } from "@/lib/emparejar";
 import { fechaLocal, leerFecha, lunesDeSemana, sumarDias } from "@/lib/fechas";
-import { alinearSemana, crearSeed } from "./seed";
+import { alinearSemana, crearSeed, datosDelSeed } from "./seed";
 
 describe("alinearSemana", () => {
   it("no cambia nada en la misma semana", () => {
@@ -90,5 +90,41 @@ describe("casas y solicitudes del seed", () => {
     const s = d.solicitudes.find((x) => x.aFamiliaId === "fam-1-1")!;
     const f = (id: string) => d.familias.find((x) => x.id === id)!;
     expect(diasCompatibles(f("fam-1-1"), f(s.deFamiliaId)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("alinearSemana con datos compartidos (soloIds)", () => {
+  const en3Semanas = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 21);
+    return d;
+  };
+  it("desplaza lo del seed y no toca lo que crean las personas", () => {
+    const d = crearSeed();
+    const hechoId = d.turnos.find((t) => t.estado === "completado")!.id;
+    const msg = { id: "msg-user", conversacionId: "grupo:grupo-1", autorFamiliaId: "fam-1-1", texto: "hola", fecha: new Date().toISOString() };
+    const val = { id: "val-user", deFamiliaId: "fam-1-2", aFamiliaId: "fam-1-1", grupoId: "grupo-1", turnoId: hechoId, estrellas: 5 as const, comentario: "ok", fecha: new Date().toISOString() };
+    const turnoUsuario = { id: "turno-user", grupoId: "grupo-1", fecha: fechaLocal(new Date()), tramo: "ida" as const, conductorFamiliaId: "fam-1-1", estado: "en_curso" as const };
+    const aviso = { id: "aviso-user", grupoId: "grupo-1", turnoId: "turno-user", tipo: "recogido" as const, fecha: new Date().toISOString(), texto: "x" };
+    const base = { ...d, mensajes: [...d.mensajes, msg], valoraciones: [...d.valoraciones, val], turnos: [...d.turnos, turnoUsuario], avisos: [...d.avisos, aviso] };
+    const r = alinearSemana(base, en3Semanas(), datosDelSeed().elementos);
+    expect(r.mensajes.find((m) => m.id === "msg-user")).toBe(msg);
+    expect(r.valoraciones.find((v) => v.id === "val-user")).toBe(val);
+    expect(r.turnos.find((t) => t.id === "turno-user")).toBe(turnoUsuario);
+    expect(r.avisos.find((a) => a.id === "aviso-user")).toBe(aviso);
+    const antes = d.turnos.find((t) => t.id === hechoId)!;
+    const despues = r.turnos.find((t) => t.id === hechoId)!;
+    expect(Math.round((Date.parse(despues.fecha) - Date.parse(antes.fecha)) / 86400000)).toBe(21);
+    expect(r.mensajes.find((m) => m.id === d.mensajes[0].id)!.fecha).not.toBe(d.mensajes[0].fecha);
+  });
+  it("los ids del seed no dependen del día en que se crea", () => {
+    const ids = (d: Date) => new Set(crearSeed(d).turnos.map((t) => t.id));
+    const lunes = ids(new Date(2026, 0, 5, 12));
+    for (let i = 1; i < 7; i++) expect(ids(new Date(2026, 0, 5 + i, 12))).toEqual(lunes);
+    const elementos = datosDelSeed().elementos;
+    for (let i = 0; i < 7; i++) {
+      const d = crearSeed(new Date(2026, 0, 5 + i, 12));
+      for (const x of [...d.turnos, ...d.avisos, ...d.valoraciones, ...d.mensajes]) expect(elementos.has(x.id)).toBe(true);
+    }
   });
 });

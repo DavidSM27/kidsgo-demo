@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useStore } from "@/lib/store";
-import { emailRegistrado } from "@/lib/acceso";
+import { useData, useStore } from "@/lib/store";
 import { useRedirigirSiSesion } from "@/lib/sesion";
+import { useOcupado } from "@/lib/useOcupado";
 import type { Dia, Familia, LatLng } from "@/lib/types";
 import { DIAS, type DiaForm, type Errores, type HijoForm } from "@/components/registro/comun";
 import PasoCoche from "@/components/registro/PasoCoche";
@@ -15,6 +15,7 @@ import PasoHijos from "@/components/registro/PasoHijos";
 import PasoHorarios from "@/components/registro/PasoHorarios";
 import PasoMunicipio from "@/components/registro/PasoMunicipio";
 import PasoZona from "@/components/registro/PasoZona";
+import { EMAIL, MIN_PASSWORD } from "@/lib/registro";
 
 const TOTAL = 7;
 const TITULOS = ["Tus datos", "¿En qué municipio vives?", "¿A qué colegio van?", "Tus hijos", "Horarios", "¿Tienes coche?", "Tu zona"];
@@ -23,11 +24,13 @@ export default function Registro() {
   const router = useRouter();
   const registrando = useRef(false);
   const listo = useRedirigirSiSesion(registrando);
-  const data = useStore((s) => s.data);
+  const data = useData();
   const registrarFamilia = useStore((s) => s.registrarFamilia);
 
   const [paso, setPaso] = useState(1);
   const [errores, setErrores] = useState<Errores>({});
+  const [errorEnvio, setErrorEnvio] = useState("");
+  const [enviando, ejecutar] = useOcupado();
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -56,9 +59,9 @@ export default function Registro() {
     const e: Errores = {};
     if (p === 1) {
       if (!nombre.trim()) e.nombre = "Escribe tu nombre.";
-      if (!/^\S+@\S+\.\S+$/.test(email.trim())) e.email = "Escribe un email válido.";
-      else if (emailRegistrado(data, email)) e.email = "Ya existe una cuenta con este email.";
-      if (password.length < 4) e.password = "La contraseña debe tener al menos 4 caracteres.";
+      if (!EMAIL.test(email.trim())) e.email = "Escribe un email válido.";
+
+      if (password.length < MIN_PASSWORD) e.password = `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres.`;
     }
     if (p === 2 && !municipioId) e.municipio = "Elige tu municipio.";
     if (p === 3 && !colegioId) e.colegio = "Elige tu colegio.";
@@ -82,7 +85,8 @@ export default function Registro() {
     return e;
   }
 
-  function siguiente() {
+  async function siguiente() {
+    if (enviando) return;
     const e = validar(paso);
     setErrores(e);
     const primero = Object.keys(e)[0];
@@ -94,7 +98,8 @@ export default function Registro() {
     }
     if (paso < TOTAL) return setPaso(paso + 1);
     registrando.current = true;
-    const r = registrarFamilia({
+    setErrorEnvio("");
+    const r = await ejecutar(() => registrarFamilia({
       nombre,
       email,
       password,
@@ -104,12 +109,15 @@ export default function Registro() {
       horarios: Object.fromEntries(DIAS.map((d) => [d.id, horarios[d.id].activo ? { entrada: horarios[d.id].entrada, salida: horarios[d.id].salida } : null])) as Familia["horarios"],
       coche: { tiene: !!coche, plazasLibres: coche ? plazas : 0 },
       casa: casa!,
-    });
-    if (!r.ok) {
+    }));
+    if (!r?.ok) {
       registrando.current = false;
-      setPaso(1);
-      setTimeout(() => document.getElementById("email")?.focus(), 0);
-      return setErrores({ email: "Ya existe una cuenta con este email." });
+      if (r?.error === "email_duplicado") {
+        setPaso(1);
+        setTimeout(() => document.getElementById("email")?.focus(), 0);
+        return setErrores({ email: r.mensaje });
+      }
+      return setErrorEnvio(r?.error === "demo_llena" ? "La demo está llena: ya hay demasiadas familias registradas. Entra con una de las cuentas de ejemplo de la bienvenida." : (r?.mensaje ?? ""));
     }
     router.replace("/unirse");
   }
@@ -121,6 +129,7 @@ export default function Registro() {
       return n;
     });
   const atras = () => {
+    if (enviando) return;
     setErrores({});
     setPaso(paso - 1);
   };
@@ -134,7 +143,7 @@ export default function Registro() {
         noValidate
         onSubmit={(ev) => {
           ev.preventDefault();
-          siguiente();
+          void siguiente();
         }}
         className="flex min-h-0 flex-1 flex-col"
       >
@@ -164,11 +173,12 @@ export default function Registro() {
           {paso === 5 && <PasoHorarios horarios={horarios} onHorarios={setHorarios} {...comunes} />}
           {paso === 6 && <PasoCoche coche={coche} plazas={plazas} onCoche={setCoche} onPlazas={setPlazas} {...comunes} />}
           {paso === 7 && municipio && <PasoZona centro={municipio.centro} casa={casa} onCasa={setCasa} {...comunes} />}
+          {errorEnvio && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 font-medium text-red-800">{errorEnvio}</p>}
         </div>
 
         <div className="flex shrink-0 gap-3 border-t border-black/10 bg-white px-6 py-3">
-          {paso > 1 && <button type="button" onClick={atras} className="boton-secundario min-h-12 text-lg">Atrás</button>}
-          <button type="submit" className="boton min-h-12 flex-1 text-lg">{paso === TOTAL ? "Crear cuenta" : "Siguiente"}</button>
+          {paso > 1 && <button type="button" onClick={atras} aria-disabled={enviando || undefined} className="boton-secundario min-h-12 text-lg">Atrás</button>}
+          <button type="submit" aria-disabled={enviando || undefined} className="boton min-h-12 flex-1 text-lg">{enviando ? "Creando cuenta…" : paso === TOTAL ? "Crear cuenta" : "Siguiente"}</button>
         </div>
       </form>
     </main>

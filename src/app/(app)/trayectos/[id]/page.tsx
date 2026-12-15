@@ -10,7 +10,7 @@ import Pestanas from "@/components/Pestanas";
 import FamiliasGrupo from "@/components/trayecto/FamiliasGrupo";
 import RutaGrupo from "@/components/trayecto/RutaGrupo";
 import SemanaGrupo from "@/components/trayecto/SemanaGrupo";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, grupoVisible, miembrosDeGrupo, usuarioActual } from "@/lib/acceso";
 
 type Pestana = "semana" | "ruta" | "familias";
@@ -22,7 +22,7 @@ const PESTANAS: { id: Pestana; texto: string }[] = [
 
 export default function Trayecto() {
   const { id } = useParams<{ id: string }>();
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const [pestana, setPestana] = useState<Pestana>("semana");
   const [semana, setSemana] = useState(0); // aquí para no perderla al cambiar de pestaña

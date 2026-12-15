@@ -1,23 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import AvisoEstado from "@/components/AvisoEstado";
-import { useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, gruposVisibles, nombreCorto, proximoViaje, usuarioActual } from "@/lib/acceso";
 import { ABREV_DIA, LETRA_DIA, diaDeFecha } from "@/lib/fechas";
 import { DIAS_LABORABLES } from "@/lib/types";
 import type { Grupo } from "@/lib/types";
 
 function Tarjeta({ g, enlace }: { g: Grupo; enlace: boolean }) {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const [ahora] = useState(() => new Date());
-  const refrescarEstados = useStore((s) => s.refrescarEstados);
-  useEffect(() => {
-    refrescarEstados();
-  }, [refrescarEstados]);
   const v = proximoViaje(data, usuarioId, g.id, ahora);
   const n = g.familiaIds.length;
   const dia = v ? ABREV_DIA[diaDeFecha(v.fecha)!] : "";
@@ -51,7 +47,7 @@ function Tarjeta({ g, enlace }: { g: Grupo; enlace: boolean }) {
 }
 
 export default function Trayectos() {
-  const data = useStore((s) => s.data);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
   const usuario = usuarioActual(data, usuarioId);
   const yo = familiaDeUsuario(data, usuario);

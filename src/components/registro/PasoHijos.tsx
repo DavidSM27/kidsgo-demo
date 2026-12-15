@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
-import { CURSOS } from "@/data/seed";
+import { CURSOS } from "@/lib/cursos";
 import { ayuda, Campo, entradaCls, type Errores, type HijoForm, type PasoProps } from "./comun";
+import { MAX_HIJOS } from "@/lib/registro";
 
 interface Props extends PasoProps {
   hijos: HijoForm[];
@@ -45,7 +46,7 @@ export default function PasoHijos({ hijos, onHijos, onErrores, errores, limpiar 
           </div>
         </div>
       ))}
-      {hijos.length < 5 && (
+      {hijos.length < MAX_HIJOS && (
         <button type="button" onClick={() => onHijos([...hijos, { nombre: "", curso: "" }])} className="boton-secundario min-h-12 text-lg">
           <Plus size={20} aria-hidden /> Añadir otro hijo/a
         </button>

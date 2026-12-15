@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { useRedirigirSiSesion } from "@/lib/sesion";
+import { useOcupado } from "@/lib/useOcupado";
 import SelectorEntrarComo from "@/components/SelectorEntrarComo";
 
 export default function Entrar() {
@@ -12,12 +13,13 @@ export default function Entrar() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [ocupado, ejecutar] = useOcupado();
 
   if (!listo) return null;
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(entrarConClave(email, password) ? "" : "Email o contraseña incorrectos");
+    void ejecutar(async () => setError((await entrarConClave(email, password)).error ?? ""));
   };
 
   return (
@@ -36,7 +38,7 @@ export default function Entrar() {
           <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-black/20 bg-white px-3" />
         </div>
         {error && <p role="alert" className="font-medium text-red-700">{error}</p>}
-        <button type="submit" className="boton min-h-12 text-lg">Entrar</button>
+        <button type="submit" aria-disabled={ocupado || undefined} className="boton min-h-12 text-lg">{ocupado ? "Entrando…" : "Entrar"}</button>
       </form>
       <div className="mt-10">
         <SelectorEntrarComo />

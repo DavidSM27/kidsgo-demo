@@ -1,89 +1,142 @@
 "use client";
 
-import { useEffect, useState } from "react";
+// Cliente del servidor de la demo: el estado vive en el servidor (Supabase). Aquí solo hay una copia de la vista del usuario,
+// que se refresca con un sondeo (`sincronizar`) y con la respuesta de cada acción. En el navegador solo se guarda el token (sessionStorage).
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { almacenPorPestana } from "./almacen";
-import { aproximarPunto } from "./geo";
-import { alinearSemana, crearSeed } from "@/data/seed";
-import { actualizarEstados, anadirPunto, aprobarFamilia, asignarConductor, cancelarSolicitud, editarHorarioGrupo, eliminarPunto, moverPunto, reordenarPunto, renombrarPunto, repartirSemana, darDeBaja, enviarSolicitud, marcarSolicitud, rechazarFamilia, regenerarQr, responderSolicitud, type Resultado } from "./acciones";
-import { autorRespuesta, elegirRespuesta, enviarMensaje, puedeVerConversacion, responderSimulado } from "./chat";
-import { emailRegistrado, familiaDeUsuario, grupoVisible, nombreCorto, usuarioActual } from "./acceso";
-import { revisarVerificacion, solicitarVerificacion, valorar, type TipoVerificacion } from "./confianza";
-import { MENSAJES_QR, verificarQr } from "./qr";
-import { limpiarSimulacion, limpiarSimulacionesAbiertas, marcarEntrega, marcarLlegada, marcarRecogido, pasoSimulacion, prepararSimulacion, type PasoSimulacion } from "./viaje";
-import type { Colegio, DemoData, Dia, Familia, Hijo, LatLng, Tramo } from "./types";
+import type { Resultado } from "./acciones";
+import type { DatosRegistro } from "./registro";
+import type { TipoVerificacion } from "./confianza";
+import type { PasoSimulacion } from "./viaje";
+import type { DemoData, Dia, LatLng, Tramo } from "./types";
 
-export interface DatosRegistro {
-  nombre: string;
-  email: string;
-  password: string;
-  colegioId: string;
-  barrio: string;
-  hijos: Omit<Hijo, "id">[];
-  horarios: Familia["horarios"];
-  coche: Familia["coche"];
-  casa: LatLng;
-}
+export type { DatosRegistro };
 
-export type ResultadoSolicitud = { ok: true; colegio: Colegio } | { ok: false; mensaje: string };
+export const CLAVE_TOKEN = "kidsgo-token";
+export const INTERVALO_SONDEO_MS = 3000;
+/** Con la pestaña oculta se sigue sondeando, más despacio (para que lleguen avisos y notificaciones). */
+export const INTERVALO_OCULTA_MS = 15_000;
+export const TIMEOUT_PETICION_MS = 15_000;
+export const LECTURA_COMPLETA_MS = 60_000;
+
+/** Lo que devuelven las acciones: `error` legible si no procede o falla. */
+export type ResAccion = Pick<Resultado, "error" | "grupoId" | "grupoNombre" | "asignados"> & { turnoId?: string; colegioId?: string; colegioNombre?: string; respondera?: { usuarioId: string; nombre: string } | null };
+type SoloError = Pick<ResAccion, "error">;
+
+export type ResultadoRegistro = { ok: true } | { ok: false; error: "email_duplicado" | "demo_llena" | "otro"; mensaje: string };
+
+/** Datos de la vista antes de la primera lectura. */
+export const DATOS_VACIOS: DemoData = { seedVersion: 0, semanaBase: "", municipios: [], colegios: [], usuarios: [], familias: [], solicitudes: [], grupos: [], turnos: [], mensajes: [], avisos: [], valoraciones: [] };
 
 interface Estado {
-  data: DemoData;
+  /** Lo que el servidor deja ver a este usuario (o la vista sin sesión: municipios y colegios). null hasta la primera lectura. */
+  vista: DemoData | null;
+  version: number;
   usuarioId: string | null;
-  entrarComo: (usuarioId: string) => void;
-  /** Devuelve false si el email o la contraseña no coinciden. */
-  entrarConClave: (email: string, password: string) => boolean;
-  registrarFamilia: (datos: DatosRegistro) => { ok: true } | { ok: false; error: "email_duplicado" };
-  solicitarAcceso: (qrTexto: string) => Promise<ResultadoSolicitud>;
-  aprobarFamilia: (familiaId: string) => void;
-  rechazarFamilia: (familiaId: string) => void;
-  darDeBaja: (familiaId: string) => void;
-  regenerarQr: () => void;
-  /** Devuelven `error` (legible) si la acción no procede; si procede, aplican el cambio. */
-  enviarSolicitud: (aFamiliaId: string, grupoId?: string) => Pick<Resultado, "error">;
-  responderSolicitud: (solicitudId: string, aceptar: boolean) => Pick<Resultado, "error" | "grupoId" | "grupoNombre">;
-  cancelarSolicitud: (solicitudId: string) => Pick<Resultado, "error">;
-  // Organización del trayecto (ver acciones.ts). Todas devuelven `error` si no proceden.
-  editarHorarioGrupo: (grupoId: string, h: { dias: Dia[]; horaIda: string; horaVuelta: string }) => Pick<Resultado, "error">;
-  asignarConductor: (grupoId: string, fecha: string, tramo: Tramo, familiaId: string | null) => Pick<Resultado, "error">;
-  repartirSemana: (grupoId: string, lunes: string) => Pick<Resultado, "error" | "asignados">;
-  anadirPunto: (grupoId: string, p: { nombre: string; ubicacion: LatLng }) => Pick<Resultado, "error">;
-  moverPunto: (grupoId: string, puntoId: string, ubicacion: LatLng) => Pick<Resultado, "error">;
-  renombrarPunto: (grupoId: string, puntoId: string, nombre: string) => Pick<Resultado, "error">;
-  eliminarPunto: (grupoId: string, puntoId: string) => Pick<Resultado, "error">;
-  reordenarPunto: (grupoId: string, puntoId: string, sentido: "arriba" | "abajo") => Pick<Resultado, "error">;
-  // --- chat ---
+  /** Primera sincronización hecha. */
+  cargado: boolean;
+  sinConexion: boolean;
+  /** La última lectura falló con un 5xx (el servidor responde, pero mal), no por falta de red. */
+  servidorCaido: boolean;
+  /** La sesión se cerró sola (caducó o el usuario ya no existe): la bienvenida lo explica. */
+  sesionTerminada: boolean;
   /** Solo en memoria: quién "está escribiendo" en cada conversación (respuestas simuladas). */
   escribiendo: Record<string, string | undefined>;
-  enviarMensaje: (conversacionId: string, texto: string) => Pick<Resultado, "error">;
-  // --- fin chat ---
-  // --- confianza ---
-  solicitarVerificacion: (tipo: TipoVerificacion) => Pick<Resultado, "error">;
-  revisarVerificacion: (familiaId: string, tipo: TipoVerificacion, aprobar: boolean) => Pick<Resultado, "error">;
-  valorar: (turnoId: string, estrellas: number, comentario: string) => Pick<Resultado, "error">;
-  // --- fin confianza ---
-  // --- viaje (avisos del conductor y modo presentación) ---
-  marcarRecogido: (turnoId: string, familiaId: string) => Pick<Resultado, "error">;
-  marcarEntrega: (turnoId: string, familiaId: string) => Pick<Resultado, "error">;
-  marcarLlegada: (turnoId: string) => Pick<Resultado, "error">;
-  prepararSimulacion: (grupoId: string) => { turnoId?: string; error?: string };
-  /** Solo actúa sobre turnos simulados de un grupo del que eres miembro. */
-  pasoSimulacion: (turnoId: string, paso: PasoSimulacion) => void;
-  limpiarSimulacion: (grupoId: string) => void;
-  // --- fin viaje ---
-  /** Da por hechos los turnos cuya franja ya pasó; no escribe si no cambia nada. */
-  refrescarEstados: () => void;
+  /** Lee el estado del servidor. Sin `forzar` pregunta solo por cambios (`?v=`), salvo si hace ≥60 s de la última lectura completa. */
+  sincronizar: (forzar?: boolean) => Promise<void>;
+  entrarComo: (usuarioId: string) => Promise<SoloError>;
+  entrarConClave: (email: string, password: string) => Promise<SoloError>;
+  registrarFamilia: (datos: DatosRegistro) => Promise<ResultadoRegistro>;
   salir: () => void;
-  reiniciarDemo: () => void;
+  reiniciarDemo: (codigo: string) => Promise<SoloError>;
+  /** Texto firmado del QR de un colegio (admin de ese colegio, o familia que aún puede pedir acceso). */
+  textoQr: (colegioId: string) => Promise<SoloError & { texto?: string }>;
+  solicitarAcceso: (qrTexto: string) => Promise<ResAccion>;
+  aprobarFamilia: (familiaId: string) => Promise<SoloError>;
+  rechazarFamilia: (familiaId: string) => Promise<SoloError>;
+  darDeBaja: (familiaId: string) => Promise<SoloError>;
+  regenerarQr: () => Promise<SoloError>;
+  enviarSolicitud: (aFamiliaId: string, grupoId?: string) => Promise<SoloError>;
+  responderSolicitud: (solicitudId: string, aceptar: boolean) => Promise<Pick<ResAccion, "error" | "grupoId" | "grupoNombre">>;
+  cancelarSolicitud: (solicitudId: string) => Promise<SoloError>;
+  editarHorarioGrupo: (grupoId: string, h: { dias: Dia[]; horaIda: string; horaVuelta: string }) => Promise<SoloError>;
+  asignarConductor: (grupoId: string, fecha: string, tramo: Tramo, familiaId: string | null) => Promise<SoloError>;
+  repartirSemana: (grupoId: string, lunes: string) => Promise<Pick<ResAccion, "error" | "asignados">>;
+  anadirPunto: (grupoId: string, p: { nombre: string; ubicacion: LatLng }) => Promise<SoloError>;
+  moverPunto: (grupoId: string, puntoId: string, ubicacion: LatLng) => Promise<SoloError>;
+  renombrarPunto: (grupoId: string, puntoId: string, nombre: string) => Promise<SoloError>;
+  eliminarPunto: (grupoId: string, puntoId: string) => Promise<SoloError>;
+  reordenarPunto: (grupoId: string, puntoId: string, sentido: "arriba" | "abajo") => Promise<SoloError>;
+  /** Envía el mensaje y, si sale bien, programa la respuesta simulada (1,5–3 s). */
+  enviarMensaje: (conversacionId: string, texto: string) => Promise<SoloError>;
+  solicitarVerificacion: (tipo: TipoVerificacion) => Promise<SoloError>;
+  revisarVerificacion: (familiaId: string, tipo: TipoVerificacion, aprobar: boolean) => Promise<SoloError>;
+  valorar: (turnoId: string, estrellas: number, comentario: string) => Promise<SoloError>;
+  marcarRecogido: (turnoId: string, familiaId: string) => Promise<SoloError>;
+  marcarEntrega: (turnoId: string, familiaId: string) => Promise<SoloError>;
+  marcarLlegada: (turnoId: string) => Promise<SoloError>;
+  prepararSimulacion: (grupoId: string) => Promise<SoloError & { turnoId?: string }>;
+  pasoSimulacion: (turnoId: string, paso: PasoSimulacion) => Promise<SoloError>;
+  limpiarSimulacion: (grupoId: string) => Promise<SoloError>;
 }
 
-/** Súbela cada vez que cambie DemoData o el seed: descarta los datos guardados antiguos. */
-export const SEED_VERSION = 11;
+// --- Red ---
 
-const COLECCIONES = Object.entries(crearSeed())
-  .filter(([, v]) => Array.isArray(v))
-  .map(([k]) => k);
+class ErrorApi extends Error {
+  constructor(public status: number, mensaje: string, public codigo?: string) {
+    super(mensaje);
+  }
+}
+
+const SIN_RED = "No hay conexión con la demo. Inténtalo de nuevo.";
+const mensajeDe = (e: unknown) => (e instanceof ErrorApi ? e.message : SIN_RED);
+
+async function pedir<T>(url: string, o: { cuerpo?: unknown; token?: string | null } = {}): Promise<T> {
+  const res = await fetch(url, {
+    method: o.cuerpo === undefined ? "GET" : "POST",
+    headers: { ...(o.token ? { Authorization: `Bearer ${o.token}` } : {}), ...(o.cuerpo === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: o.cuerpo === undefined ? undefined : JSON.stringify(o.cuerpo),
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_PETICION_MS), // una petición colgada no debe bloquear el sondeo ni los botones
+  });
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {}
+  if (!res.ok) {
+    const j = json as { error?: string; codigo?: string } | null;
+    throw new ErrorApi(res.status, j?.error ?? "Algo ha fallado. Inténtalo de nuevo.", j?.codigo);
+  }
+  return json as T;
+}
+
+// --- Sesión (token por pestaña) ---
+
+let token: string | null | undefined; // undefined: aún no se ha leído de sessionStorage
+function leerToken(): string | null {
+  if (token === undefined) {
+    try {
+      token = sessionStorage.getItem(CLAVE_TOKEN);
+    } catch {
+      token = null;
+    }
+  }
+  return token;
+}
+function guardarToken(t: string | null) {
+  token = t;
+  try {
+    if (t) sessionStorage.setItem(CLAVE_TOKEN, t);
+    else sessionStorage.removeItem(CLAVE_TOKEN);
+  } catch {}
+}
+
+/** ¿Esta pestaña tiene una sesión guardada? */
+export const hayToken = () => !!leerToken();
+
+/** Cambia con cada inicio o cierre de sesión: las respuestas que llegan de una sesión anterior se descartan. */
+let generacion = 0;
+let enVuelo: Promise<void> | null = null;
+let ultimaCompleta = 0;
 
 /** Temporizador de la respuesta simulada pendiente de cada conversación (no se guarda). */
 const respuestas: Record<string, ReturnType<typeof setTimeout>> = {};
@@ -94,169 +147,214 @@ function cancelarRespuestas() {
   }
 }
 
-type Set = (parcial: Partial<Estado>) => void;
-function aplicar(get: () => Estado, set: Set, accion: (d: DemoData, u: string | null) => Resultado): Resultado {
-  const { data, usuarioId } = get();
-  const r = accion(data, usuarioId);
-  if (!r.error) set({ data: r.data });
-  return r;
+/** Vista sin sesión: lo público (municipios y colegios) para que /registro siga funcionando tras salir. */
+const sinSesion = (v: DemoData | null): DemoData => (v ? { ...DATOS_VACIOS, seedVersion: v.seedVersion, semanaBase: v.semanaBase, municipios: v.municipios, colegios: v.colegios } : DATOS_VACIOS);
+
+type RespuestaEstado = { sinCambios: true } | { version: number; vista: DemoData; usuarioId: string | null };
+
+async function leerEstado(forzar: boolean): Promise<void> {
+  const { setState: set, getState: get } = useStore;
+  const gen = generacion;
+  const t = leerToken();
+  const s = get();
+  const completa = forzar || !s.cargado || s.version === 0 || Date.now() - ultimaCompleta >= LECTURA_COMPLETA_MS;
+  try {
+    const r = await pedir<RespuestaEstado>(completa ? "/api/estado" : `/api/estado?v=${s.version}`, { token: t });
+    if (gen !== generacion) return;
+    if ("sinCambios" in r) return set({ sinConexion: false, servidorCaido: false });
+    ultimaCompleta = Date.now();
+    if (t && r.usuarioId === null) {
+      // Sesión caducada, o el usuario ya no existe (reinicio de la demo): se cierra. El layout de (app) lleva a "/".
+      guardarToken(null);
+      generacion++;
+      cancelarRespuestas();
+      return set({ vista: r.vista, version: r.version, usuarioId: null, cargado: true, sinConexion: false, servidorCaido: false, sesionTerminada: true, escribiendo: {} });
+    }
+    // Una lectura más antigua que lo que ya tenemos (una acción respondió entretanto) no se aplica.
+    if (r.version >= get().version) set({ vista: r.vista, version: r.version, usuarioId: r.usuarioId, cargado: true, sinConexion: false, servidorCaido: false });
+    else set({ sinConexion: false, servidorCaido: false });
+  } catch (e) {
+    if (gen === generacion) set({ sinConexion: true, servidorCaido: e instanceof ErrorApi && e.status >= 500 });
+  }
 }
 
-export const useStore = create<Estado>()(
-  persist(
-    (set, get) => ({
-      data: crearSeed(),
-      usuarioId: null,
-      entrarComo: (usuarioId) => set((s) => ({ data: limpiarSimulacionesAbiertas(s.data), usuarioId })),
-      entrarConClave: (email, password) => {
-        const u = get().data.usuarios.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === password);
-        if (u) set((s) => ({ data: limpiarSimulacionesAbiertas(s.data), usuarioId: u.id }));
-        return !!u;
-      },
-      registrarFamilia: (d) => {
-        const { data } = get();
-        const email = d.email.trim().toLowerCase();
-        if (emailRegistrado(data, email)) return { ok: false, error: "email_duplicado" };
-        const id = `fam-${Date.now().toString(36)}`;
-        const familia: Familia = {
-          id,
-          colegioId: d.colegioId,
-          progenitor: { nombre: d.nombre.trim(), email },
-          hijos: d.hijos.map((h, i) => ({ id: `${id}-h${i + 1}`, nombre: h.nombre.trim(), curso: h.curso })),
-          casa: aproximarPunto(d.casa),
-          barrio: d.barrio,
-          horarios: d.horarios,
-          coche: d.coche,
-          estado: "sin_solicitud",
-          verificaciones: { identidad: "no_enviado", vehiculo: "no_enviado", certificado: "no_enviado" },
-          valoracionMedia: 0,
-          numValoraciones: 0,
-          creadaEn: new Date().toISOString(),
-        };
-        const usuario = { id: `usr-${id}`, email, password: d.password, rol: "familia" as const, colegioId: d.colegioId, familiaId: id, nombre: familia.progenitor.nombre };
-        set({ data: { ...data, familias: [...data.familias, familia], usuarios: [...data.usuarios, usuario] }, usuarioId: usuario.id });
-        return { ok: true };
-      },
-      solicitarAcceso: async (qrTexto) => {
-        const antes = get();
-        const familia = familiaDeUsuario(antes.data, usuarioActual(antes.data, antes.usuarioId));
-        if (!familia) return { ok: false, mensaje: "Inicia sesión como familia para unirte." };
-        if (familia.estado === "baja") return { ok: false, mensaje: "Contacta con tu colegio." };
-        if (familia.estado !== "sin_solicitud" && familia.estado !== "rechazada") return { ok: false, mensaje: "Tu solicitud ya está en marcha." };
-        const r = await verificarQr(qrTexto, antes.data.colegios, familia.colegioId);
-        if (!r.ok) return { ok: false, mensaje: MENSAJES_QR[r.motivo] };
-        if (get().usuarioId !== antes.usuarioId) return { ok: false, mensaje: "La sesión ha cambiado. Inténtalo de nuevo." };
-        set((s) => ({ data: marcarSolicitud(s.data, antes.usuarioId, new Date().toISOString()) }));
-        return { ok: true, colegio: r.colegio };
-      },
-      aprobarFamilia: (id) => set((s) => ({ data: aprobarFamilia(s.data, s.usuarioId, id) })),
-      rechazarFamilia: (id) => set((s) => ({ data: rechazarFamilia(s.data, s.usuarioId, id) })),
-      darDeBaja: (id) => set((s) => ({ data: darDeBaja(s.data, s.usuarioId, id) })),
-      regenerarQr: () => set((s) => ({ data: regenerarQr(s.data, s.usuarioId) })),
-      enviarSolicitud: (a, g) => aplicar(get, set, (d, u) => enviarSolicitud(d, u, a, g)),
-      responderSolicitud: (id, aceptar) => aplicar(get, set, (d, u) => responderSolicitud(d, u, id, aceptar)),
-      cancelarSolicitud: (id) => aplicar(get, set, (d, u) => cancelarSolicitud(d, u, id)),
-      editarHorarioGrupo: (g, h) => aplicar(get, set, (d, u) => editarHorarioGrupo(d, u, g, h)),
-      asignarConductor: (g, fecha, tramo, f) => aplicar(get, set, (d, u) => asignarConductor(d, u, g, fecha, tramo, f)),
-      repartirSemana: (g, lunes) => aplicar(get, set, (d, u) => repartirSemana(d, u, g, lunes)),
-      anadirPunto: (g, p) => aplicar(get, set, (d, u) => anadirPunto(d, u, g, p)),
-      moverPunto: (g, id, ub) => aplicar(get, set, (d, u) => moverPunto(d, u, g, id, ub)),
-      renombrarPunto: (g, id, n) => aplicar(get, set, (d, u) => renombrarPunto(d, u, g, id, n)),
-      eliminarPunto: (g, id) => aplicar(get, set, (d, u) => eliminarPunto(d, u, g, id)),
-      reordenarPunto: (g, id, s) => aplicar(get, set, (d, u) => reordenarPunto(d, u, g, id, s)),
-      // --- chat ---
-      escribiendo: {},
-      enviarMensaje: (conversacionId, texto) => {
-        const { usuarioId } = get();
-        const r = aplicar(get, set, (d, u) => enviarMensaje(d, u, conversacionId, texto, new Date()));
-        const autor = !r.error && autorRespuesta(r.data, conversacionId, usuarioId);
-        if (!autor) return { error: r.error };
-        set((s) => ({ escribiendo: { ...s.escribiendo, [conversacionId]: nombreCorto(autor) } }));
-        // Varios mensajes seguidos: solo se responde al último.
-        clearTimeout(respuestas[conversacionId]);
-        respuestas[conversacionId] = setTimeout(() => {
-          delete respuestas[conversacionId];
-          const s = get();
-          set({ escribiendo: { ...s.escribiendo, [conversacionId]: undefined } });
-          if (s.usuarioId !== usuarioId || !puedeVerConversacion(s.data, usuarioId, conversacionId)) return;
-          set({ data: responderSimulado(s.data, conversacionId, autor.id, elegirRespuesta(texto), new Date()) });
-        }, 1500 + Math.random() * 1500);
-        return {};
-      },
-      // --- fin chat ---
-      // --- confianza ---
-      // Las mutaciones devuelven el mismo objeto si no proceden: eso es el error.
-      solicitarVerificacion: (tipo) => aplicar(get, set, (d, u) => { const n = solicitarVerificacion(d, u, tipo); return n === d ? { data: d, error: "No se puede enviar este documento ahora." } : { data: n }; }),
-      revisarVerificacion: (familiaId, tipo, aprobar) => aplicar(get, set, (d, u) => { const n = revisarVerificacion(d, u, familiaId, tipo, aprobar); return n === d ? { data: d, error: "Este documento ya no está en revisión." } : { data: n }; }),
-      valorar: (turnoId, estrellas, comentario) => aplicar(get, set, (d, u) => valorar(d, u, turnoId, estrellas, comentario)),
-      // --- fin confianza ---
-      // --- viaje ---
-      marcarRecogido: (turnoId, familiaId) => aplicar(get, set, (d, u) => marcarRecogido(d, u, turnoId, familiaId, new Date())),
-      marcarEntrega: (turnoId, familiaId) => aplicar(get, set, (d, u) => marcarEntrega(d, u, turnoId, familiaId, new Date())),
-      marcarLlegada: (turnoId) => aplicar(get, set, (d, u) => marcarLlegada(d, u, turnoId, new Date())),
-      prepararSimulacion: (grupoId) => {
-        const { data, usuarioId } = get();
-        const r = prepararSimulacion(data, usuarioId, grupoId, new Date());
-        if (r.error) return { error: r.error };
-        set({ data: r.data });
-        return { turnoId: r.turnoId };
-      },
-      pasoSimulacion: (turnoId, paso) => {
-        const { data, usuarioId } = get();
-        const t = data.turnos.find((x) => x.id === turnoId);
-        if (!t || !grupoVisible(data, usuarioId, t.grupoId)) return;
-        const nuevo = pasoSimulacion(data, turnoId, paso, new Date());
-        if (nuevo !== data) set({ data: nuevo });
-      },
-      limpiarSimulacion: (grupoId) => {
-        const { data, usuarioId } = get();
-        if (!grupoVisible(data, usuarioId, grupoId)) return;
-        const nuevo = limpiarSimulacion(data, grupoId);
-        if (nuevo !== data) set({ data: nuevo });
-      },
-      // --- fin viaje ---
-      refrescarEstados: () =>
-        set((s) => {
-          const data = actualizarEstados(s.data, new Date());
-          return data === s.data ? s : { data };
-        }),
-      salir: () => {
-        cancelarRespuestas();
-        set((s) => ({ data: limpiarSimulacionesAbiertas(s.data), usuarioId: null, escribiendo: {} }));
-      },
-      reiniciarDemo: () => {
-        cancelarRespuestas();
-        set({ data: crearSeed(), usuarioId: null, escribiendo: {} });
-      },
-    }),
-    {
-      name: "kidsgo-demo",
-      // Datos en localStorage (compartidos entre pestañas); la sesión (usuarioId), en sessionStorage: una por pestaña.
-      storage: createJSONStorage(() => almacenPorPestana(() => localStorage, () => sessionStorage)),
-      // El estado efímero (escribiendo) no se guarda.
-      partialize: (s) => ({ data: s.data, usuarioId: s.usuarioId }) as Estado,
-      version: SEED_VERSION,
-      migrate: () => ({ data: crearSeed(), usuarioId: null }),
-      // Si lo guardado está dañado o incompleto, se vuelve a los datos iniciales.
-      merge: (guardado, actual) => {
-        const p = guardado as Partial<Estado> | undefined;
-        const d = p?.data as unknown as Record<string, unknown> | null | undefined;
-        const valido = !!d && typeof d.semanaBase === "string" && COLECCIONES.every((k) => Array.isArray(d[k]));
-        const ahora = new Date();
-        return valido ? { ...actual, data: actualizarEstados(alinearSemana(p!.data!, ahora), ahora), usuarioId: p!.data!.usuarios.some((u) => u.id === p!.usuarioId) ? p!.usuarioId! : null } : actual;
-      },
-    },
-  ),
-);
+async function accion(tipo: string, args: object = {}): Promise<ResAccion> {
+  const { setState: set, getState: get } = useStore;
+  const gen = generacion;
+  try {
+    const r = await pedir<{ resultado: ResAccion; version: number; vista: DemoData }>("/api/accion", { cuerpo: { tipo, args }, token: leerToken() });
+    if (gen === generacion && r.version >= get().version) set({ vista: r.vista, version: r.version, sinConexion: false });
+    return r.resultado;
+  } catch (e) {
+    if (e instanceof ErrorApi && e.status === 401) void get().sincronizar(true); // la sesión ya no vale: que la lectura la cierre
+    return { error: mensajeDe(e) };
+  }
+}
 
-/** true cuando el almacén ya se ha leído de localStorage (evita desajustes de hidratación). */
-export function useHidratado(): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    // setState en efecto: es el patrón estándar para esperar a la hidratación.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (useStore.persist.hasHydrated()) setOk(true);
-    return useStore.persist.onFinishHydration(() => setOk(true));
-  }, []);
-  return ok;
+/** Guarda el token de una sesión nueva y carga su vista. */
+async function abrirSesion(nuevo: string): Promise<void> {
+  const { setState: set, getState: get } = useStore;
+  generacion++;
+  cancelarRespuestas();
+  guardarToken(nuevo);
+  set({ version: 0, usuarioId: null, escribiendo: {}, sesionTerminada: false });
+  await get().sincronizar(true);
+}
+
+export const useStore = create<Estado>()((set, get) => ({
+  vista: null,
+  version: 0,
+  usuarioId: null,
+  cargado: false,
+  sinConexion: false,
+  servidorCaido: false,
+  sesionTerminada: false,
+  escribiendo: {},
+  sincronizar: async (forzar = false) => {
+    if (enVuelo && !forzar) return enVuelo; // nunca dos peticiones a la vez
+    while (enVuelo) await enVuelo;
+    enVuelo = leerEstado(forzar).finally(() => {
+      enVuelo = null;
+    });
+    return enVuelo;
+  },
+  entrarComo: async (usuarioId) => {
+    try {
+      const r = await pedir<{ token: string }>("/api/sesion", { cuerpo: { modo: "demo", usuarioId } });
+      await abrirSesion(r.token);
+      return {};
+    } catch (e) {
+      return { error: mensajeDe(e) };
+    }
+  },
+  entrarConClave: async (email, password) => {
+    try {
+      const r = await pedir<{ token: string }>("/api/sesion", { cuerpo: { modo: "clave", email, password } });
+      await abrirSesion(r.token);
+      return {};
+    } catch (e) {
+      return { error: mensajeDe(e) };
+    }
+  },
+  registrarFamilia: async (datos) => {
+    try {
+      const r = await pedir<{ token: string }>("/api/registro", { cuerpo: datos });
+      await abrirSesion(r.token);
+      return { ok: true };
+    } catch (e) {
+      const codigo = e instanceof ErrorApi ? e.codigo : undefined;
+      return { ok: false, error: codigo === "email_duplicado" || codigo === "demo_llena" ? codigo : "otro", mensaje: mensajeDe(e) };
+    }
+  },
+  salir: () => {
+    generacion++;
+    cancelarRespuestas();
+    guardarToken(null);
+    set((s) => ({ vista: sinSesion(s.vista), version: 0, usuarioId: null, escribiendo: {}, sesionTerminada: false }));
+  },
+  reiniciarDemo: async (codigo) => {
+    try {
+      await pedir("/api/reiniciar", { cuerpo: { codigo } });
+      get().salir();
+      return {};
+    } catch (e) {
+      return { error: mensajeDe(e) };
+    }
+  },
+  textoQr: async (colegioId) => {
+    try {
+      return await pedir<{ texto: string }>("/api/qr", { cuerpo: { colegioId }, token: leerToken() });
+    } catch (e) {
+      if (e instanceof ErrorApi && e.status === 401) void get().sincronizar(true); // la sesión ya no vale
+      return { error: mensajeDe(e) };
+    }
+  },
+  solicitarAcceso: (qrTexto) => accion("solicitarAcceso", { qrTexto }),
+  aprobarFamilia: (familiaId) => accion("aprobarFamilia", { familiaId }),
+  rechazarFamilia: (familiaId) => accion("rechazarFamilia", { familiaId }),
+  darDeBaja: (familiaId) => accion("darDeBaja", { familiaId }),
+  regenerarQr: () => accion("regenerarQr"),
+  enviarSolicitud: (aFamiliaId, grupoId) => accion("enviarSolicitud", { aFamiliaId, grupoId }),
+  responderSolicitud: (solicitudId, aceptar) => accion("responderSolicitud", { solicitudId, aceptar }),
+  cancelarSolicitud: (solicitudId) => accion("cancelarSolicitud", { solicitudId }),
+  editarHorarioGrupo: (grupoId, h) => accion("editarHorarioGrupo", { grupoId, ...h }),
+  asignarConductor: (grupoId, fecha, tramo, familiaId) => accion("asignarConductor", { grupoId, fecha, tramo, familiaId }),
+  repartirSemana: (grupoId, lunes) => accion("repartirSemana", { grupoId, lunes }),
+  anadirPunto: (grupoId, p) => accion("anadirPunto", { grupoId, ...p }),
+  moverPunto: (grupoId, puntoId, ubicacion) => accion("moverPunto", { grupoId, puntoId, ubicacion }),
+  renombrarPunto: (grupoId, puntoId, nombre) => accion("renombrarPunto", { grupoId, puntoId, nombre }),
+  eliminarPunto: (grupoId, puntoId) => accion("eliminarPunto", { grupoId, puntoId }),
+  reordenarPunto: (grupoId, puntoId, sentido) => accion("reordenarPunto", { grupoId, puntoId, sentido }),
+  enviarMensaje: async (conversacionId, texto) => {
+    const gen = generacion;
+    const r = await accion("enviarMensaje", { conversacionId, texto });
+    if (r.error) return { error: r.error };
+    // El servidor dice quién responderá (solo las familias del seed); sin nadie, no hay indicador ni respuesta.
+    const quien = gen === generacion ? r.respondera : null;
+    if (!quien) return {};
+    set((s) => ({ escribiendo: { ...s.escribiendo, [conversacionId]: quien.nombre } }));
+    // Varios mensajes seguidos: solo se responde al último.
+    clearTimeout(respuestas[conversacionId]);
+    respuestas[conversacionId] = setTimeout(async () => {
+      delete respuestas[conversacionId];
+      await accion("respuestaSimulada", { conversacionId }); // si no procede (error), simplemente no hay respuesta
+      if (gen === generacion) set((s) => ({ escribiendo: { ...s.escribiendo, [conversacionId]: undefined } }));
+    }, 1500 + Math.random() * 1500);
+    return {};
+  },
+  solicitarVerificacion: (tipo) => accion("solicitarVerificacion", { tipo }),
+  revisarVerificacion: (familiaId, tipo, aprobar) => accion("revisarVerificacion", { familiaId, tipo, aprobar }),
+  valorar: (turnoId, estrellas, comentario) => accion("valorar", { turnoId, estrellas, comentario }),
+  marcarRecogido: (turnoId, familiaId) => accion("marcarRecogido", { turnoId, familiaId }),
+  marcarEntrega: (turnoId, familiaId) => accion("marcarEntrega", { turnoId, familiaId }),
+  marcarLlegada: (turnoId) => accion("marcarLlegada", { turnoId }),
+  prepararSimulacion: (grupoId) => accion("prepararSimulacion", { grupoId }),
+  pasoSimulacion: (turnoId, paso) => accion("pasoSimulacion", { turnoId, paso }),
+  limpiarSimulacion: (grupoId) => accion("limpiarSimulacion", { grupoId }),
+}));
+
+/** La vista actual (vacía mientras no se haya cargado) para pasarla a los selectores de src/lib. */
+export const useData = (): DemoData => useStore((s) => s.vista) ?? DATOS_VACIOS;
+
+/**
+ * Sondeo: cada 3 s con la pestaña visible y cada 15 s con ella oculta; inmediato al volver a ella o al recuperar la conexión.
+ * Devuelve la función que lo detiene.
+ */
+export function iniciarSondeo(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ronda = 0;
+  let activo = true;
+  const visible = () => document.visibilityState === "visible";
+  const ciclo = async () => {
+    clearTimeout(timer);
+    const mia = ++ronda;
+    await useStore.getState().sincronizar();
+    if (activo && mia === ronda) timer = setTimeout(ciclo, visible() ? INTERVALO_SONDEO_MS : INTERVALO_OCULTA_MS);
+  };
+  const ya = () => void ciclo();
+  // Al ocultarse solo se reajusta el ritmo; al volver, se lee ya.
+  const alCambiarVisibilidad = () => {
+    if (visible()) return ya();
+    clearTimeout(timer);
+    ronda++;
+    timer = setTimeout(ciclo, INTERVALO_OCULTA_MS);
+  };
+  document.addEventListener("visibilitychange", alCambiarVisibilidad);
+  window.addEventListener("online", ya);
+  void ciclo();
+  return () => {
+    activo = false;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", alCambiarVisibilidad);
+    window.removeEventListener("online", ya);
+  };
+}
+
+/** Al cerrar o recargar la pestaña: pide borrar la simulación sin esperar la respuesta (`keepalive`). */
+export function limpiarSimulacionAlSalir(grupoId: string) {
+  const t = leerToken();
+  if (!t) return;
+  try {
+    void fetch("/api/accion", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify({ tipo: "limpiarSimulacion", args: { grupoId } }) }).catch(() => {});
+  } catch {}
 }

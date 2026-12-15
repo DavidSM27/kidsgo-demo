@@ -5,17 +5,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, Home, MessageCircle, Route, User, Users } from "lucide-react";
 import Avisador from "@/components/Avisador";
-import { useHidratado, useStore } from "@/lib/store";
+import { useData, useStore } from "@/lib/store";
 import { solicitudesPendientes, solicitudesRecibidas, usuarioActual } from "@/lib/acceso";
 import { totalVerificacionesPendientes } from "@/lib/confianza";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const hidratado = useHidratado();
-  const data = useStore((s) => s.data);
+  const cargado = useStore((s) => s.cargado);
+  const data = useData();
   const usuarioId = useStore((s) => s.usuarioId);
-  const usuario = hidratado ? usuarioActual(data, usuarioId) : null;
+  const usuario = cargado ? usuarioActual(data, usuarioId) : null;
   const esAdmin = usuario?.rol === "admin";
   const pendientes = solicitudesPendientes(data, usuarioId).length + totalVerificacionesPendientes(data, usuarioId); // solicitudes + verificaciones
   const recibidas = solicitudesRecibidas(data, usuarioId).length;
@@ -27,12 +27,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [avisosEnPantalla, setAvisosEnPantalla] = useState(0); // los avisos emergentes tapan el final de la página: se deja hueco
 
   useEffect(() => {
-    if (!hidratado) return;
+    if (!cargado) return;
     if (!usuario) router.replace("/");
     else if (enColegio && !esAdmin) router.replace("/inicio");
     else if (adminFuera) router.replace("/colegio");
-  }, [hidratado, usuario, esAdmin, enColegio, adminFuera, router]);
+  }, [cargado, usuario, esAdmin, enColegio, adminFuera, router]);
 
+  if (!cargado) return <div role="status" className="flex flex-1 items-center justify-center text-tinta-suave">Cargando la demo…</div>;
   if (!usuario || (enColegio && !esAdmin) || adminFuera) return null;
 
   const pestanas = [
