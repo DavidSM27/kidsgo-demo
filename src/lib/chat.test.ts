@@ -1,3 +1,4 @@
+import { nombreGrupo } from "./grupo";
 import { describe, expect, it } from "vitest";
 import { crearSeed } from "@/data/seed";
 import { darDeBaja } from "./acciones";
@@ -81,7 +82,7 @@ describe("conversacionesVisibles", () => {
     const fechas = l.map((c) => c.ultimoMensaje?.fecha ?? "");
     expect(fechas).toEqual([...fechas].sort().reverse());
     const g = l.find((c) => c.id === "grupo:grupo-1")!;
-    expect(g.titulo).toBe(d.grupos[0].nombre);
+    expect(g.titulo).toBe(nombreGrupo(d.grupos[0]));
     const dm = l.find((c) => c.id === DM)!;
     expect(dm.titulo).not.toBe("Familia");
     expect(conversacionesVisibles(d, "usr-admin-1")).toEqual([]);

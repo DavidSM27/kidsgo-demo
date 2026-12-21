@@ -1,6 +1,7 @@
 // Única fuente de reglas de privacidad: nadie ve datos que no le correspondan.
 import { diaDeFecha, fechaLocal, franjaPasada, sumarDias } from "./fechas";
 import type { DemoData, Familia, Grupo, SolicitudGrupo, Tramo, Turno, Usuario } from "./types";
+import { nombreGrupo } from "./grupo";
 
 /** Email ya usado por algún usuario (sin distinguir mayúsculas ni espacios). */
 export function emailRegistrado(data: DemoData, email: string): boolean {
@@ -198,7 +199,8 @@ function solicitudesPendientesDe(data: DemoData, usuarioId: string | null, lado:
     if (solicitud.estado !== "pendiente" || solicitud[lado] !== yo.id) return [];
     const familia = data.familias.find((x) => x.id === solicitud[otro]);
     if (familia?.estado !== "validada" || familia.colegioId !== yo.colegioId) return [];
-    const grupoNombre = solicitud.grupoId ? data.grupos.find((g) => g.id === solicitud.grupoId)?.nombre : undefined;
+    const g = solicitud.grupoId ? data.grupos.find((x) => x.id === solicitud.grupoId) : undefined;
+    const grupoNombre = g && nombreGrupo(g);
     return [{ solicitud, familia, grupoNombre }];
   });
 }

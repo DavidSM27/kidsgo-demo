@@ -4,12 +4,15 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock, Flag, School } from "lucide-react";
+import RutaDelDia from "@/components/trayecto/RutaDelDia";
+import Gomet from "@/components/Gomet";
 import CabeceraAtras from "@/components/CabeceraAtras";
 import MapaRuta from "@/components/mapa/MapaRutaDinamico";
 import { useData, useStore } from "@/lib/store";
 import { horaLocal } from "@/lib/fechas";
 import { listaNombres, viajeDelConductor } from "@/lib/viaje";
 import { useOcupado } from "@/lib/useOcupado";
+import { nombreGrupo } from "@/lib/grupo";
 
 const hora = (iso: string) => horaLocal(new Date(iso));
 
@@ -34,8 +37,8 @@ export default function Viaje() {
     return (
       <>
         <title>Viaje · KidsGo</title>
-        <h1 className="text-2xl font-bold">Este viaje no está disponible</h1>
-        <p className="mt-2 text-tinta-suave">Solo puede abrirlo la familia que conduce, y el mismo día del viaje.</p>
+        <h1 className="titulo">Este viaje no está disponible</h1>
+        <p className="mt-2 text-tinta-suave">Solo puede abrirlo la familia que conduce, y el mismo día del viaje. Vuelve al inicio para ver tu turno de hoy.</p>
         <Link href="/inicio" className="boton-secundario mt-4"><ArrowLeft size={18} aria-hidden /> Volver al inicio</Link>
       </>
     );
@@ -67,22 +70,24 @@ export default function Viaje() {
   return (
     <>
       <title>Viaje · KidsGo</title>
-      <CabeceraAtras href="/inicio" titulo={grupo.nombre} subtitulo={`${ida ? "Ida al colegio" : "Vuelta a casa"} · ${viaje.hora}`} />
+      <CabeceraAtras href="/inicio" titulo={nombreGrupo(grupo)} subtitulo={`${ida ? "Ida al colegio" : "Vuelta a casa"} · ${viaje.hora}`} />
 
       <div className="mt-3">
         <MapaRuta puntos={puntos} colegio={colegio.ubicacion} colegioNombre={colegio.nombre} />
       </div>
 
       {completado && (
-        <div className="mt-3 rounded-2xl bg-marca-suave p-4">
-          <p className="flex items-center gap-2 text-lg font-bold text-marca-oscuro"><CheckCircle2 size={22} aria-hidden /> Viaje completado</p>
+        <div className="mt-3 rounded-2xl border-2 border-linea bg-ok-suave p-4">
+          <p className="flex items-center gap-2 text-lg font-bold text-ok"><CheckCircle2 size={22} aria-hidden /> Viaje completado</p>
           <p className="text-sm">Gracias por llevar a los niños. Las familias ya están avisadas.</p>
           <Link href="/inicio" className="boton mt-3 w-full">Volver al inicio</Link>
         </div>
       )}
 
-      <h2 className="mt-4 text-lg font-bold">{ida ? "Paradas, en orden" : "Salida y entregas"}</h2>
-      <ol className="mt-2 flex flex-col gap-2">
+      {ida && !completado && <div className="mt-3"><RutaDelDia turno={turno} compacto /></div>}
+
+      <h2 className="subtitulo mt-4">{ida ? "Paradas, en orden" : "Salida y entregas"}</h2>
+      <ol className="mt-3 flex flex-col">
         {paradas.map((p, i) => {
           const salida = !ida && !p.familiaId;
           const recogida = p.familiaId ? estado.recogidas[p.familiaId] : undefined;
@@ -92,54 +97,72 @@ export default function Viaje() {
           const accion = ida ? "Marcar recogido" : "Marcar entregado";
           const plural = p.hijosNombres.length > 1;
           const sinFamilia = !salida && !p.familiaId;
+          const fam = data.familias.find((f) => f.id === p.familiaId);
+          const ultima = !ida && i === paradas.length - 1;
           return (
-            <li key={p.punto.id} className="rounded-2xl bg-white p-3 shadow-sm">
-              <div className="flex items-start gap-3">
-                <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-marca font-bold text-white">
-                  {salida ? <School size={16} /> : ida ? i + 1 : i}
+            <li key={p.punto.id} className={`relative pb-4 pl-16 before:absolute before:left-7 before:w-0.5 before:-translate-x-1/2 before:bg-tinta/25 before:content-[''] before:bottom-0 ${i === 0 ? "before:top-7" : "before:top-0"} ${ultima ? "before:hidden" : ""}`}>
+              <span className="absolute left-0 top-0">
+                {fam ? (
+                  <Gomet id={fam.id} nombre={fam.progenitor.nombre} size="lg" hecho={!!hecho} />
+                ) : salida ? (
+                  <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-tinta text-white"><School size={24} /></span>
+                ) : (
+                  <span aria-hidden className="flex size-14 items-center justify-center rounded-full border-2 border-dashed border-tinta-suave text-lg font-bold text-tinta-suave">{i + 1}</span>
+                )}
+              </span>
+              <div className="min-h-14">
+                <p className="font-semibold">{p.punto.nombre}</p>
+                {nombres && <p className="text-sm text-tinta-suave">{nombres}</p>}
+                <span className={`mt-1 inline-flex items-center gap-1 text-sm font-semibold ${hecho ? "text-ok" : "text-tinta-suave"}`}>
+                  {hecho ? <CheckCircle2 size={16} aria-hidden /> : <Clock size={16} aria-hidden />}
+                  {hecho ? `${salida ? "Salida" : ida ? "Recogido" : "Entregado"} a las ${hora(hecho)}` : sinFamilia ? "Punto de paso" : "Pendiente"}
                 </span>
-                <p className="min-w-0 flex-1">
-                  <span className="block font-semibold">{p.punto.nombre}</span>
-                  {nombres && <span className="block text-sm text-tinta-suave">{nombres}</span>}
-                  <span className={`mt-1 inline-flex items-center gap-1 text-sm font-semibold ${hecho ? "text-marca-oscuro" : "text-tinta-suave"}`}>
-                    {hecho ? <CheckCircle2 size={16} aria-hidden /> : <Clock size={16} aria-hidden />}
-                    {hecho ? `${salida ? "Salida" : ida ? "Recogido" : "Entregado"} a las ${hora(hecho)}` : sinFamilia ? "Punto de paso" : "Pendiente"}
-                  </span>
-                </p>
+                {!hecho && !completado && p.familiaId && (ida || hanSalido) && (
+                  <button
+                    type="button"
+                    className="boton mt-2 w-full aria-disabled:opacity-40"
+                    aria-disabled={ocupado || undefined}
+                    aria-label={`${accion}: ${nombres} en ${p.punto.nombre}`}
+                    onClick={() => (ida ? recoger(p.familiaId!, nombres, plural) : resultado(() => marcarEntrega(turno.id, p.familiaId!), `${nombres}: ${plural ? "entregados" : "entregado/a"} en casa. Se ha avisado a su familia.`))}
+                  >
+                    {accion}
+                  </button>
+                )}
               </div>
-              {!hecho && !completado && p.familiaId && (ida || hanSalido) && (
-                <button
-                  type="button"
-                  className="boton mt-2 w-full aria-disabled:opacity-40"
-                  aria-disabled={ocupado || undefined}
-                  aria-label={`${accion}: ${nombres} en ${p.punto.nombre}`}
-                  onClick={() => (ida ? recoger(p.familiaId!, nombres, plural) : resultado(() => marcarEntrega(turno.id, p.familiaId!), `${nombres}: ${plural ? "entregados" : "entregado/a"} en casa. Se ha avisado a su familia.`))}
-                >
-                  {accion}
-                </button>
-              )}
             </li>
           );
         })}
+        {ida && (
+          <li className="relative pl-16">
+            <span aria-hidden className="absolute left-0 top-0 flex size-14 items-center justify-center rounded-full bg-tinta text-white"><School size={24} /></span>
+            <div className="min-h-14">
+              <p className="font-semibold">{colegio.nombre}</p>
+              <span className={`mt-1 inline-flex items-center gap-1 text-sm font-semibold ${estado.llegada ? "text-ok" : "text-tinta-suave"}`}>
+                {estado.llegada ? <CheckCircle2 size={16} aria-hidden /> : <Clock size={16} aria-hidden />}
+                {estado.llegada ? `Llegada a las ${hora(estado.llegada)}` : "Final del trayecto"}
+              </span>
+            </div>
+          </li>
+        )}
       </ol>
 
       {!completado && (
         <div className="mt-4">
           {ida ? (
-            <button type="button" className="boton min-h-14 w-full text-lg aria-disabled:opacity-40" aria-disabled={ocupado || undefined} onClick={llegar}>
+            <button type="button" className="boton min-h-14 w-full text-lg" aria-disabled={ocupado || undefined} onClick={llegar}>
               <Flag size={20} aria-hidden /> Llegada al colegio
             </button>
           ) : (
             !hanSalido && (
-              <button type="button" className="boton min-h-14 w-full text-lg aria-disabled:opacity-40" aria-disabled={ocupado || undefined} onClick={salir}>
+              <button type="button" className="boton min-h-14 w-full text-lg" aria-disabled={ocupado || undefined} onClick={salir}>
                 <School size={20} aria-hidden /> Salimos del colegio
               </button>
             )
           )}
         </div>
       )}
-      <p ref={estadoRef} tabIndex={-1} role="status" className="mt-3 font-medium text-marca-oscuro outline-none">{mensaje}</p>
-      {error && <p role="alert" className="mt-1 font-medium text-red-800">{error}</p>}
+      <p ref={estadoRef} tabIndex={-1} role="status" className="mt-3 font-medium text-ok outline-none">{mensaje}</p>
+      {error && <p role="alert" className="mt-1 font-medium text-error">{error}</p>}
     </>
   );
 }

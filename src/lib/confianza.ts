@@ -3,6 +3,7 @@ import { comparteGrupo, familiasDelColegio, miFamilia, nombreCorto } from "./acc
 import type { Resultado } from "./acciones";
 import { fechaLocal, sumarDias } from "./fechas";
 import type { DemoData, Familia, Tramo, Turno, Valoracion } from "./types";
+import { nombreGrupo } from "./grupo";
 
 export type TipoVerificacion = keyof Familia["verificaciones"];
 export const TIPOS_VERIFICACION: TipoVerificacion[] = ["identidad", "vehiculo", "certificado"];
@@ -119,7 +120,7 @@ export function viajesPorValorar(data: DemoData, usuarioId: string | null, ahora
     .flatMap((t) => {
       const grupo = data.grupos.find((g) => g.id === t.grupoId)!;
       const c = data.familias.find((f) => f.id === t.conductorFamiliaId);
-      return c ? [{ turnoId: t.id, fecha: t.fecha, tramo: t.tramo, grupo: { id: grupo.id, nombre: grupo.nombre }, conductor: nombreCorto(c) }] : [];
+      return c ? [{ turnoId: t.id, fecha: t.fecha, tramo: t.tramo, grupo: { id: grupo.id, nombre: nombreGrupo(grupo) }, conductor: nombreCorto(c) }] : [];
     });
 }
 

@@ -128,3 +128,27 @@ describe("alinearSemana con datos compartidos (soloIds)", () => {
     }
   });
 });
+
+describe("viajes de hoy dados por hechos", () => {
+  it("al completarse solos tienen sus avisos de recogida y llegada", async () => {
+    const { actualizarEstados } = await import("@/lib/acciones");
+    const lunes = new Date(2026, 11, 21, 7, 0);
+    const d = crearSeed(lunes);
+    const hoy = fechaLocal(lunes);
+    const id = d.turnos.find((t) => t.fecha === hoy && t.tramo === "ida" && t.grupoId === "grupo-1")!.id;
+    expect(d.avisos.some((a) => a.turnoId === id)).toBe(false);
+    const r = actualizarEstados(d, new Date(2026, 11, 21, 20, 0));
+    expect(r.turnos.find((t) => t.id === id)!.estado).toBe("completado");
+    expect(r.avisos.filter((a) => a.turnoId === id).map((a) => a.tipo)).toContain("llegada_colegio");
+  });
+});
+
+describe("nombres de los hijos", () => {
+  it("no se repiten dentro de un mismo colegio", () => {
+    const d = crearSeed(new Date(2026, 11, 21));
+    for (const c of d.colegios) {
+      const nombres = d.familias.filter((f) => f.colegioId === c.id).flatMap((f) => f.hijos.map((h) => h.nombre));
+      expect(new Set(nombres).size).toBe(nombres.length);
+    }
+  });
+});

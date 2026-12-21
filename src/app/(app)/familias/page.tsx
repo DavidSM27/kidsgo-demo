@@ -16,7 +16,7 @@ import { useOcupado } from "@/lib/useOcupado";
 // Leaflet necesita window: el mapa se carga solo en el cliente.
 const MapaFamilias = dynamic(() => import("@/components/mapa/MapaFamilias"), {
   ssr: false,
-  loading: () => <div role="status" className="h-72 w-full motion-safe:animate-pulse rounded-2xl bg-marca-suave" aria-label="Cargando mapa" />,
+  loading: () => <div role="status" className="h-72 w-full motion-safe:animate-pulse rounded-2xl bg-accion-suave" aria-label="Cargando mapa" />,
 });
 
 const OPCIONES_COCHE: { valor: Filtros["coche"]; texto: string }[] = [
@@ -52,7 +52,7 @@ export default function Familias() {
     return (
       <>
         <title>Familias · KidsGo</title>
-        <h1 className="text-2xl font-bold">Familias</h1>
+        <h1 className="titulo">Familias</h1>
         {yo ? <AvisoEstado estado={yo.estado} contexto="familias" /> : <p className="mt-4 text-tinta-suave">Todavía no hay familias que mostrar.</p>}
       </>
     );
@@ -77,10 +77,11 @@ export default function Familias() {
   return (
     <>
       <title>Familias · KidsGo</title>
-      <h1 className="text-2xl font-bold">Familias</h1>
+      <h1 className="titulo">Familias cerca</h1>
+      <p className="mt-1 text-tinta-suave">Familias de tu colegio. Propón un trayecto a las que te encajen.</p>
 
       {aviso && (
-        <p ref={avisoRef} tabIndex={-1} role="status" className="mt-4 rounded-2xl outline-offset-2 bg-marca-suave p-3 text-sm font-semibold text-marca-oscuro">
+        <p ref={avisoRef} tabIndex={-1} role="status" className="mt-4 rounded-2xl bg-ok-suave p-3 text-sm font-semibold text-ok">
           {aviso.texto}{" "}
           {aviso.enlace && <Link href="/trayectos" className="underline">Ver mis trayectos</Link>}
         </p>
@@ -97,10 +98,10 @@ export default function Familias() {
                     <p className="mb-2 text-sm font-medium">{s.grupoId ? `Te invita a su grupo "${grupoNombre ?? "de trayecto"}"` : "Propone crear un grupo nuevo contigo"}</p>
                     <div className="flex gap-3">
                       <button type="button" onClick={() => responderA(s.id, true, !!s.grupoId)} aria-disabled={ocupado || undefined} className="boton flex-1">
-                        Aceptar<span className="sr-only"> a {familia.progenitor.nombre}</span>
+                        Aceptar<span className="sr-only"> solicitud de {familia.progenitor.nombre}</span>
                       </button>
                       <button type="button" onClick={() => responderA(s.id, false, !!s.grupoId)} aria-disabled={ocupado || undefined} className="boton-secundario flex-1">
-                        Rechazar<span className="sr-only"> a {familia.progenitor.nombre}</span>
+                        Rechazar<span className="sr-only"> solicitud de {familia.progenitor.nombre}</span>
                       </button>
                     </div>
                   </FamiliaCard>
@@ -111,14 +112,14 @@ export default function Familias() {
         </section>
       )}
 
-      <div className="mt-4 flex gap-2" role="group" aria-label="Vista">
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-marco p-1" role="group" aria-label="Vista">
         {([["lista", "Lista", List], ["mapa", "Mapa", MapIcon]] as const).map(([v, texto, Icono]) => (
           <button
             key={v}
             type="button"
             aria-pressed={vista === v}
             onClick={() => setVista(v)}
-            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-marca font-semibold ${vista === v ? "bg-marca text-white" : "bg-white text-marca-oscuro"}`}
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-lg font-semibold ${vista === v ? "bg-white text-accion-oscuro shadow-suave" : "text-tinta-suave"}`}
           >
             <Icono size={18} aria-hidden /> {texto}
           </button>
@@ -130,29 +131,29 @@ export default function Familias() {
         aria-expanded={abierto}
         aria-controls="panel-filtros"
         onClick={() => setAbierto(!abierto)}
-        className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-2xl bg-white px-4 font-semibold shadow-sm"
+        className="mt-3 flex min-h-12 w-full items-center gap-2 rounded-xl border-2 border-linea bg-white px-4 font-semibold"
       >
         <SlidersHorizontal size={18} aria-hidden /> Filtros
         {activos > 0 && (
-          <span className="rounded-full bg-acento px-2 text-sm font-bold">
+          <span className="rounded-full bg-gomet-amarillo px-2 text-sm font-bold text-tinta">
             {activos}
             <span className="sr-only"> {activos === 1 ? "activo" : "activos"}</span>
           </span>
         )}
       </button>
       {abierto && (
-        <div id="panel-filtros" className="mt-2 flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm">
+        <div id="panel-filtros" className="mt-2 flex flex-col gap-4 tarjeta p-4">
           <div>
             <label htmlFor="filtro-km" className="flex justify-between font-medium">
               Distancia máxima <output htmlFor="filtro-km" className="font-bold">{formatoKm(filtros.maxKm)}</output>
             </label>
-            <input id="filtro-km" type="range" min={0.5} max={5} step={0.5} value={filtros.maxKm} aria-valuetext={formatoKm(filtros.maxKm)} onChange={(e) => cambiar({ maxKm: Number(e.target.value) })} className="mt-1 h-11 w-full accent-marca" />
+            <input id="filtro-km" type="range" min={0.5} max={5} step={0.5} value={filtros.maxKm} aria-valuetext={formatoKm(filtros.maxKm)} onChange={(e) => cambiar({ maxKm: Number(e.target.value) })} className="mt-1 h-12 w-full accent-accion" />
           </div>
           <fieldset>
             <legend className="font-medium">Coche</legend>
             <div className="mt-1 grid grid-cols-3 gap-2">
               {OPCIONES_COCHE.map((o) => (
-                <label key={o.valor} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border-2 border-marca px-1 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${filtros.coche === o.valor ? "bg-marca text-white" : "text-marca-oscuro"}`}>
+                <label key={o.valor} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-1 text-center text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-accion has-[:focus-visible]:outline-offset-2 ${filtros.coche === o.valor ? "border-accion bg-accion text-white" : "border-linea text-tinta"}`}>
                   <input type="radio" name="coche" value={o.valor} checked={filtros.coche === o.valor} onChange={() => cambiar({ coche: o.valor })} className="sr-only" />
                   {o.texto}
                 </label>
@@ -160,22 +161,22 @@ export default function Familias() {
             </div>
           </fieldset>
           <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" checked={filtros.soloHorarioCompatible} onChange={(e) => cambiar({ soloHorarioCompatible: e.target.checked })} className="size-5 accent-marca" />
+            <input type="checkbox" checked={filtros.soloHorarioCompatible} onChange={(e) => cambiar({ soloHorarioCompatible: e.target.checked })} className="size-5 accent-accion" />
             Horario compatible
           </label>
           <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" checked={filtros.soloVerificadas} onChange={(e) => cambiar({ soloVerificadas: e.target.checked })} className="size-5 accent-marca" />
+            <input type="checkbox" checked={filtros.soloVerificadas} onChange={(e) => cambiar({ soloVerificadas: e.target.checked })} className="size-5 accent-accion" />
             Solo verificadas
           </label>
           {activos > 0 && (
-            <button type="button" onClick={() => setFiltros(FILTROS_POR_DEFECTO)} className="boton-secundario flex-1">
+            <button type="button" onClick={() => setFiltros(FILTROS_POR_DEFECTO)} className="boton-secundario">
               Quitar filtros
             </button>
           )}
         </div>
       )}
 
-      <h2 className="sr-only">Familias cerca</h2>
+      <h2 className="sr-only">Lista de familias</h2>
       <p className="mt-3 text-sm text-tinta-suave" aria-live="polite">
         {lista.length} {lista.length === 1 ? "familia" : "familias"} a menos de {formatoKm(filtros.maxKm)}
       </p>
@@ -184,10 +185,10 @@ export default function Familias() {
         <section aria-label="Mapa de familias" className="mt-2">
           <MapaFamilias casa={yo.casa} colegio={colegio.ubicacion} colegioNombre={colegio.nombre} maxKm={filtros.maxKm} candidatas={lista} elegida={elegida} onElegir={setElegida} />
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tinta-suave" aria-label="Leyenda">
-            <li><span className="mr-1 inline-block size-3 rounded-full bg-blue-600 align-middle" aria-hidden />Mi casa</li>
-            <li><span className="mr-1 inline-block size-3 rounded bg-amber-700 align-middle" aria-hidden />{colegio.nombre}</li>
-            <li><span className="mr-1 inline-block size-3 rounded-full bg-marca align-middle" aria-hidden />Familias</li>
-            <li><span className="mr-1 inline-block size-3 rounded-full bg-red-600 align-middle" aria-hidden />Elegida</li>
+            <li><span className="mr-1 inline-block size-3 rounded-full bg-tinta align-middle" aria-hidden />Mi casa</li>
+            <li><span className="mr-1 inline-block size-3 rounded bg-accion align-middle" aria-hidden />{colegio.nombre}</li>
+            <li><span className="mr-1 inline-block size-3 rounded-full bg-gomet-verde align-middle" aria-hidden />Cada familia, con su color</li>
+            <li><span className="mr-1 inline-block size-3 rounded-full border-2 border-tinta bg-white align-middle" aria-hidden />Elegida</li>
           </ul>
           {seleccionada ? (
             <div ref={panelRef} className="mt-3">
@@ -202,7 +203,11 @@ export default function Familias() {
       )}
 
       {lista.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-white p-4 text-tinta-suave shadow-sm">No hay familias con estos filtros. Prueba a ampliar la distancia.</p>
+        <div className="tarjeta mt-4">
+          <p className="subtitulo">No hay familias con estos filtros</p>
+          <p className="mt-1 text-tinta-suave">Prueba a ampliar la distancia o a quitar algún filtro.</p>
+          <button type="button" onClick={() => setFiltros(FILTROS_POR_DEFECTO)} className="boton-secundario mt-3 w-full">Quitar filtros</button>
+        </div>
       ) : (
         vista === "lista" && (
           <ul className="mt-3 flex flex-col gap-3">

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { User, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { useData, useStore } from "@/lib/store";
+import Gomet from "@/components/Gomet";
 import AvisoEstado from "@/components/AvisoEstado";
 import { familiaDeUsuario, usuarioActual } from "@/lib/acceso";
 import { conversacionesVisibles, tiempoRelativo } from "@/lib/chat";
@@ -18,7 +19,7 @@ export default function Chat() {
     return (
       <>
         <title>Chat · KidsGo</title>
-        <h1 className="text-2xl font-bold">Chat</h1>
+        <h1 className="titulo">Chat</h1>
         {yo ? <AvisoEstado estado={yo.estado} contexto="chat" /> : <p className="mt-4 text-tinta-suave">Todavía no hay conversaciones que mostrar.</p>}
       </>
     );
@@ -28,20 +29,26 @@ export default function Chat() {
   return (
     <>
       <title>Chat · KidsGo</title>
-      <h1 className="text-2xl font-bold">Chat</h1>
+      <h1 className="titulo">Chat</h1>
       {lista.length === 0 ? (
-        <p className="mt-4 text-tinta-suave">Aún no tienes conversaciones. Cuando te unas a un trayecto o escribas a otra familia, aparecerán aquí.</p>
+        <div className="tarjeta mt-4 p-4">
+          <p className="subtitulo">Todavía no hay conversaciones</p>
+          <p className="mt-1">Cuando te unas a un trayecto o escribas a otra familia, aparecerán aquí.</p>
+          <Link href="/familias" className="boton mt-3 w-full">Buscar familias cerca</Link>
+        </div>
       ) : (
         <ul className="mt-4 space-y-2">
-          {lista.map((c) => {
-            const Icono = c.tipo === "grupo" ? Users : User;
-            return (
+          {lista.map((c) => (
               <li key={c.id}>
-                <Link href={`/chat/${encodeURIComponent(c.id)}`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-white p-3 shadow-sm hover:bg-marca-suave">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-marca-suave text-marca-oscuro">
-                    <Icono size={22} aria-hidden />
-                    <span className="sr-only">{c.tipo === "grupo" ? "Grupo" : "Familia"}</span>
-                  </span>
+                <Link href={`/chat/${encodeURIComponent(c.id)}`} className="tarjeta flex min-h-16 items-center gap-3 p-3 hover:bg-accion-suave">
+                  {c.tipo === "grupo" ? (
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white">
+                      <Users size={20} aria-hidden />
+                      <span className="sr-only">Grupo</span>
+                    </span>
+                  ) : (
+                    <Gomet id={c.otraFamiliaId ?? c.id} nombre={c.titulo} size="md" />
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="truncate font-semibold">{c.titulo}</span>
@@ -53,8 +60,7 @@ export default function Chat() {
                   </span>
                 </Link>
               </li>
-            );
-          })}
+          ))}
         </ul>
       )}
     </>

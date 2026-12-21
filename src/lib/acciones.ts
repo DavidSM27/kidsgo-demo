@@ -3,10 +3,12 @@
 import { comparteGrupo, familiaDeUsuario, horaDeFranja, puedeConducir, solicitudPendienteEntre, usuarioActual } from "./acceso";
 import { diaDeFecha, fechaLocal, franjaPasada, sumarDias } from "./fechas";
 import { diasCompatibles } from "./emparejar";
+import { avisosDeViaje } from "./viaje";
 import { aproximarPunto } from "./geo";
 import { falla, nuevoId } from "./util";
 import { DIAS_LABORABLES } from "./types";
-import type { DemoData, Dia, EstadoFamilia, Familia, Grupo, LatLng, SolicitudGrupo, Tramo, Turno } from "./types";
+import type { Aviso, DemoData, Dia, EstadoFamilia, Familia, Grupo, LatLng, SolicitudGrupo, Tramo, Turno } from "./types";
+import { nombreGrupo } from "./grupo";
 
 function familiaDelAdmin(data: DemoData, usuarioId: string | null, familiaId: string): Familia | null {
   const u = usuarioActual(data, usuarioId);
@@ -129,7 +131,7 @@ export function responderSolicitud(data: DemoData, usuarioId: string | null, sol
       const conMiembro = (x.deFamiliaId === yo.id && g.familiaIds.includes(x.aFamiliaId)) || (x.aFamiliaId === yo.id && g.familiaIds.includes(x.deFamiliaId));
       return conMiembro || (x.grupoId === g.id && x.aFamiliaId === yo.id) ? { ...x, estado: "rechazada" } : x;
     });
-    return { data: quitarInaptos({ ...data, grupos, solicitudes }, g.id, ahora), grupoId: g.id, grupoNombre: g.nombre };
+    return { data: quitarInaptos({ ...data, grupos, solicitudes }, g.id, ahora), grupoId: g.id, grupoNombre: nombreGrupo(g) };
   };
   const punto = (g: { id: string }, f: Familia) => ({ id: `${g.id}-p-${f.id}`, nombre: `Casa de ${nombrePila(f)}`, ubicacion: aproximarPunto(f.casa), familiaId: f.id });
   if (s.grupoId) {
@@ -252,6 +254,7 @@ export const MARGEN_AUTOCOMPLETAR_H = 3;
 export function actualizarEstados(data: DemoData, ahora = new Date()): DemoData {
   let cambio = false;
   const hoy = fechaLocal(ahora);
+  const nuevos: Aviso[] = [];
   const turnos = data.turnos.map((t): Turno => {
     const g = data.grupos.find((x) => x.id === t.grupoId);
     if (t.estado === "completado" || !g) return t;
@@ -260,9 +263,14 @@ export function actualizarEstados(data: DemoData, ahora = new Date()): DemoData 
       (t.fecha === hoy && t.estado === "pendiente" && new Date(`${t.fecha}T${horaDeFranja(g, t.tramo)}:00`).getTime() + MARGEN_AUTOCOMPLETAR_H * 3600_000 <= ahora.getTime());
     if (!hecho) return t;
     cambio = true;
+    // Un viaje dado por hecho sin que nadie lo condujera en la app no tiene avisos: se generan para que Inicio y Avisos cuenten lo mismo.
+    if (t.estado === "pendiente" && !t.simulado && !data.avisos.some((a) => a.turnoId === t.id)) {
+      const fams = g.familiaIds.flatMap((fid) => data.familias.find((f) => f.id === fid && f.estado === "validada") ?? []);
+      if (fams.length) nuevos.push(...avisosDeViaje(g.id, t.id, t.fecha, t.tramo, fams));
+    }
     return { ...t, estado: "completado" };
   });
-  return cambio ? { ...data, turnos } : data;
+  return cambio ? { ...data, turnos, avisos: nuevos.length ? [...data.avisos, ...nuevos] : data.avisos } : data;
 }
 
 /** Reparte las franjas por hacer de la semana: cada una va a quien lleve menos viajes en total en el grupo (hechos y asignados, de cualquier semana). */

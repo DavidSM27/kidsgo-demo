@@ -9,7 +9,7 @@ export default function Sincronizador() {
   const servidorCaido = useStore((s) => s.servidorCaido);
   useEffect(() => iniciarSondeo(), []);
   return (
-    <div role="status" className={sinConexion ? "shrink-0 bg-acento px-4 py-2 text-center text-sm font-semibold" : "sr-only"}>
+    <div role="status" className={sinConexion ? "shrink-0 bg-gomet-amarillo px-4 py-2 text-center text-sm font-semibold" : "sr-only"}>
       {sinConexion ? (servidorCaido ? "La demo no responde, reintentando…" : "Sin conexión con la demo, reintentando…") : ""}
     </div>
   );

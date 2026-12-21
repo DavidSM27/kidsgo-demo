@@ -17,12 +17,12 @@ import type {
 } from "@/lib/types";
 import { aproximarPunto } from "@/lib/geo";
 import { fechaLocal, leerFecha, lunesDeSemana, sumarDias } from "@/lib/fechas";
-import { textoAviso } from "@/lib/viaje";
+import { avisosDeViaje } from "@/lib/viaje";
 
 // Todos los datos son ficticios.
 
 /** Súbela cada vez que cambie DemoData o el seed: descarta los datos guardados antiguos (cliente y servidor). */
-export const SEED_VERSION = 12;
+export const SEED_VERSION = 14;
 
 /**
  * Hash scrypt (formato scrypt$sal$hash, ver server/claves.ts) de la contraseña pública de las cuentas de la demo, "demo1234"
@@ -42,7 +42,8 @@ function mulberry32(a: number) {
 const DIAS: Dia[] = ["lun", "mar", "mie", "jue", "vie"];
 const NOMBRES = ["Laura", "Carlos", "Marta", "Javier", "Elena", "Pablo", "Lucía", "David", "Sara", "Alberto", "Cristina", "Miguel", "Raquel", "Sergio", "Patricia", "Andrés", "Nuria", "Rubén", "Irene", "Óscar", "Beatriz", "Hugo", "Ana", "Diego"];
 const APELLIDOS = ["García", "Martínez", "López", "Sánchez", "Pérez", "Gómez", "Fernández", "Ruiz", "Díaz", "Moreno", "Muñoz", "Álvarez", "Romero", "Navarro", "Torres", "Domínguez", "Gil", "Vázquez", "Serrano", "Ramos", "Blanco", "Molina", "Castro", "Ortega"];
-const NOMBRES_HIJOS = ["Lucas", "Martina", "Hugo", "Sofía", "Daniel", "Valeria", "Mateo", "Julia", "Álex", "Carla", "Leo", "Emma", "Pau", "Noa", "Adrián", "Alba", "Izan", "Lola", "Gael", "Vera"];
+/** Más nombres que hijos por colegio (16 familias x 3): así no se repite ninguno dentro de un mismo colegio. */
+const NOMBRES_HIJOS = ["Lucas", "Martina", "Hugo", "Sofía", "Daniel", "Valeria", "Mateo", "Julia", "Álex", "Carla", "Leo", "Emma", "Pau", "Noa", "Adrián", "Alba", "Izan", "Lola", "Gael", "Vera", "Bruno", "Aitana", "Marco", "Candela", "Nico", "Irene", "Dani", "Triana", "Jon", "Ainhoa", "Biel", "Olivia", "Rodrigo", "Abril", "Saúl", "Chloe", "Ian", "Lía", "Pol", "Mía", "Dario", "Nerea", "Enzo", "Paula", "Marc", "Zoe", "Aarón", "Gala", "Ismael", "Uma", "Telmo", "Jana", "Oliver", "Maya", "Rafa", "Elsa", "Gonzalo", "Alma", "Hector", "Aya", "Samuel", "Paola", "Yago", "Lucía", "Eric", "Nora", "Bastian", "Cloe", "Iker", "Ariadna", "Joel", "Berta", "Luca", "Sira", "Cris", "Mara"];
 
 const MUNICIPIOS: Municipio[] = [
   { id: "collado-villalba", nombre: "Collado Villalba", centro: { lat: 40.634, lng: -4.005 } },
@@ -97,11 +98,19 @@ export function alinearSemana(data: DemoData, hoy: Date, soloIds?: ReadonlySet<s
     return { ...t, fecha, estado: fecha < hoyTxt ? "completado" : "pendiente" };
   });
   const hechos = new Set(turnos.filter((t) => delSeed(t.id) && t.estado === "completado").map((t) => t.id));
+  // Un turno pendiente que pasa a hecho al avanzar los días no traía avisos: se generan para que Inicio y Avisos cuenten lo mismo.
+  const conAvisos = new Set(data.avisos.map((a) => a.turnoId));
+  const nuevos = turnos.flatMap((t) => {
+    const g = data.grupos.find((x) => x.id === t.grupoId);
+    if (!hechos.has(t.id) || t.simulado || conAvisos.has(t.id) || !g) return [];
+    const fams = g.familiaIds.flatMap((fid) => data.familias.find((f) => f.id === fid) ?? []);
+    return fams.length ? avisosDeViaje(g.id, t.id, t.fecha, t.tramo, fams) : [];
+  });
   return {
     ...data,
     semanaBase: fechaLocal(lunes),
     turnos,
-    avisos: data.avisos.filter((a) => !delSeed(a.id) || hechos.has(a.turnoId)).map((a) => (delSeed(a.id) ? { ...a, fecha: moverIso(a.fecha) } : a)),
+    avisos: [...data.avisos.filter((a) => !delSeed(a.id) || hechos.has(a.turnoId)).map((a) => (delSeed(a.id) ? { ...a, fecha: moverIso(a.fecha) } : a)), ...nuevos],
     valoraciones: data.valoraciones.filter((v) => !delSeed(v.id) || hechos.has(v.turnoId)).map((v) => (delSeed(v.id) ? { ...v, fecha: moverIso(v.fecha) } : v)),
     mensajes: data.mensajes.map((m) => (delSeed(m.id) ? { ...m, fecha: moverIso(m.fecha) } : m)),
   };
@@ -140,6 +149,7 @@ export function crearSeed(ahora = new Date()): DemoData {
       return p;
     };
 
+    const nombresUsados = new Set<string>();
     for (let n = 1; n <= (ci === 0 ? 16 : 15); n++) {
       const id = `fam-${ci + 1}-${n}`;
       const nombreAzar = pick(NOMBRES);
@@ -158,11 +168,11 @@ export function crearSeed(ahora = new Date()): DemoData {
       ) as Familia["horarios"];
       const verif = (p: number): EstadoVerificacion => (rnd() < p ? "verificado" : pick<EstadoVerificacion>(["no_enviado", "en_revision"]));
       const pv = tieneCoche && !noValidada ? 0.8 : 0.3;
-      const hijos = Array.from({ length: entre(1, 3) }, (_, k) => ({
-        id: `${id}-h${k + 1}`,
-        nombre: pick(NOMBRES_HIJOS),
-        curso: pick(CURSOS),
-      }));
+      const hijos = Array.from({ length: entre(1, 3) }, (_, k) => {
+        const nombreHijo = pick(NOMBRES_HIJOS.filter((x) => !nombresUsados.has(x)));
+        nombresUsados.add(nombreHijo);
+        return { id: `${id}-h${k + 1}`, nombre: nombreHijo, curso: pick(CURSOS) };
+      });
       const email = `${sinTildes(nombre)}.${sinTildes(apellido.split(" ")[0])}${n}@ejemplo.com`;
       familias.push({
         id,
@@ -257,18 +267,9 @@ export function crearSeed(ahora = new Date()): DemoData {
           const completado = fecha < hoy;
           turnos.push({ id, grupoId: g.id, fecha, tramo, conductorFamiliaId: conductor, estado: completado ? "completado" : "pendiente" });
           if (completado) {
-            // Avisos de cada familia (con su destinataria) y uno de llegada: al colegio para todo el grupo; en la vuelta, a casa por familia.
             const iso = (h: string) => new Date(`${fecha}T${h}:00`).toISOString();
-            const min = (h: string, m: number) => `${h.slice(0, 3)}${String(Number(h.slice(3)) + m).padStart(2, "0")}`;
-            const [inicio, fin] = tramo === "ida" ? ["08:32", "08:51"] : ["16:03", "16:25"];
-            const hijosDe = (fid: string) => fams.find((f) => f.id === fid)!.hijos.map((h) => h.nombre);
-            const tipoSube = tramo === "ida" ? "recogido" : "recogido_vuelta";
-            ids.forEach((fid, n) => {
-              // Ida: se recoge de uno en uno; vuelta: todos salen a la vez y se dejan en casa de uno en uno.
-              avisos.push({ id: `${id}-a${n + 1}`, grupoId: g.id, turnoId: id, familiaId: fid, tipo: tipoSube, fecha: iso(tramo === "ida" ? min(inicio, n * 4) : inicio), texto: textoAviso(tipoSube, hijosDe(fid)) });
-              if (tramo === "vuelta") avisos.push({ id: `${id}-c${n + 1}`, grupoId: g.id, turnoId: id, familiaId: fid, tipo: "llegada_casa", fecha: iso(min("16:10", n * 5)), texto: textoAviso("llegada_casa", hijosDe(fid)) });
-            });
-            if (tramo === "ida") avisos.push({ id: `${id}-z`, grupoId: g.id, turnoId: id, tipo: "llegada_colegio", fecha: iso(fin), texto: textoAviso("llegada_colegio", []) });
+            const fin = tramo === "ida" ? "08:51" : "16:25";
+            avisos.push(...avisosDeViaje(g.id, id, fecha, tramo, fams));
             // Sergio (fam-1-1) casi no ha valorado nada: así tiene viajes por valorar al entrar. Solo valora uno, para ver "Valorado".
             const otra = ids.find((x) => x !== conductor && x !== "fam-1-1" && id !== "grupo-1-lun-vuelta-ant") ?? ids.find((x) => x !== conductor)!;
             valoraciones.push({

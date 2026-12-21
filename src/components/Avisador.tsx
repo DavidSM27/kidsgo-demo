@@ -24,9 +24,9 @@ function Toast({ aviso, onCerrar }: { aviso: AvisoVisible; onCerrar: (id: string
       onMouseLeave={() => setPausado(false)}
       onFocus={() => setPausado(true)}
       onBlur={() => setPausado(false)}
-      className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-tinta p-3 text-white shadow-lg"
+      className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-tinta p-3 text-white shadow-flota"
     >
-      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-marca-suave text-marca-oscuro">
+      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accion-suave text-accion-oscuro">
         <IconoAviso tipo={aviso.tipo} />
       </span>
       <p className="min-w-0 flex-1">

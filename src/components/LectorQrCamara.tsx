@@ -38,8 +38,8 @@ export default function LectorQrCamara({ onTexto }: { onTexto: (texto: string) =
 
   return (
     <div>
-      <div id="lector-camara" className="overflow-hidden rounded-2xl bg-black/5" />
-      {error && <p role="alert" className="mt-2 font-medium text-red-700">{error}</p>}
+      <div id="lector-camara" className="overflow-hidden rounded-2xl bg-marco" />
+      {error && <p role="alert" className="mt-2 font-medium text-error">{error}</p>}
     </div>
   );
 }

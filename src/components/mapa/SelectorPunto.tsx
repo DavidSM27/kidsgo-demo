@@ -21,7 +21,7 @@ export default function SelectorPunto({ centro, valor, onChange, describedBy }: 
         id="selector-punto-centro"
         onClick={() => onChange(centro)}
         aria-describedby={describedBy}
-        className="mt-3 min-h-11 w-full rounded-2xl border-2 border-marca bg-white px-4 font-semibold text-marca-oscuro hover:bg-marca-suave"
+        className="boton-secundario mt-3 w-full"
       >
         Usar el centro del mapa
       </button>

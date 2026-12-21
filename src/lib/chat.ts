@@ -3,6 +3,7 @@ import { grupoVisible, gruposVisibles, miFamilia, nombreCorto } from "./acceso";
 import type { Resultado } from "./acciones";
 import { fechaLocal, leerFecha, sumarDias } from "./fechas";
 import type { DemoData, Familia } from "./types";
+import { nombreGrupo } from "./grupo";
 
 export const MAX_MENSAJE = 500;
 
@@ -46,7 +47,7 @@ export function conversacionesVisibles(data: DemoData, usuarioId: string | null)
     const m = data.mensajes.filter((x) => x.conversacionId === id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
     return m && { texto: m.texto, fecha: m.fecha, autorNombre: m.autorFamiliaId === yo.id ? "Tú" : nombreDe(data, m.autorFamiliaId) };
   };
-  const grupos = gruposVisibles(data, usuarioId).map<ResumenConversacion>((g) => ({ id: `grupo:${g.id}`, tipo: "grupo", titulo: g.nombre, ultimoMensaje: ultimo(`grupo:${g.id}`) }));
+  const grupos = gruposVisibles(data, usuarioId).map<ResumenConversacion>((g) => ({ id: `grupo:${g.id}`, tipo: "grupo", titulo: nombreGrupo(g), ultimoMensaje: ultimo(`grupo:${g.id}`) }));
   const dms = [...new Set(data.mensajes.map((m) => m.conversacionId))]
     .filter((id) => id.startsWith("dm:") && puedeVerConversacion(data, usuarioId, id))
     .map<ResumenConversacion>((id) => {
@@ -69,7 +70,7 @@ export function cabeceraConversacion(data: DemoData, usuarioId: string | null, c
   const yo = miFamilia(data, usuarioId);
   if (!yo || !puedeVerConversacion(data, usuarioId, conversacionId)) return null;
   const g = conversacionId.startsWith("grupo:") ? grupoVisible(data, usuarioId, conversacionId.slice(6)) : null;
-  if (g) return { tipo: "grupo", titulo: g.nombre, grupoId: g.id, numFamilias: g.familiaIds.length };
+  if (g) return { tipo: "grupo", titulo: nombreGrupo(g), grupoId: g.id, numFamilias: g.familiaIds.length };
   return { tipo: "dm", titulo: nombreDe(data, parteDm(conversacionId)!.find((x) => x !== yo.id)!) };
 }
 

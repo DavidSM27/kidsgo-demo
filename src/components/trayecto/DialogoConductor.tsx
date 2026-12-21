@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Gomet from "@/components/Gomet";
 import { nombreCorto, puedeConducir } from "@/lib/acceso";
 import type { Miembro } from "@/lib/acceso";
 import { useOcupado } from "@/lib/useOcupado";
@@ -50,11 +51,11 @@ export default function DialogoConductor({ sel, data, grupo, miembros, yoId, onE
         setError("");
         onCerrar();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-[22rem] rounded-2xl p-4 backdrop:bg-black/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-[22rem] rounded-2xl border-2 border-linea p-4 shadow-flota backdrop:bg-tinta/50"
     >
       {sel && (
         <div>
-          <h2 id="dlg-titulo" className="text-lg font-bold">
+          <h2 id="dlg-titulo" className="subtitulo">
             ¿Quién conduce? {sel.tramo === "ida" ? "Ida" : "Vuelta"} del {NOMBRE_DIA[sel.dia]} {leerFecha(sel.fecha).getDate()}
           </h2>
           <ul className="mt-3 flex flex-col gap-2">
@@ -68,36 +69,42 @@ export default function DialogoConductor({ sel, data, grupo, miembros, yoId, onE
                       type="button"
                       aria-disabled={ocupado || undefined}
                       onClick={() => elegir(familia.id)}
-                      className={`min-h-11 w-full rounded-xl border-2 px-3 py-2 text-left ${sel.turno?.conductorFamiliaId === familia.id ? "border-marca bg-marca-suave" : "border-black/20"}`}
+                      className={`flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left hover:bg-accion-suave ${sel.turno?.conductorFamiliaId === familia.id ? "border-accion bg-accion-suave" : "border-linea"}`}
                     >
-                      <span className="block font-semibold">{nombre}</span>
-                      <span className="block text-sm text-tinta-suave">Puede conducir</span>
+                      <Gomet id={familia.id} nombre={familia.progenitor.nombre} size="md" />
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{nombre}</span>
+                        <span className="block text-sm text-tinta-suave">{sel.turno?.conductorFamiliaId === familia.id ? "Conduce ahora" : "Puede conducir"}</span>
+                      </span>
                     </button>
                   ) : (
-                    <div className="rounded-xl bg-black/5 px-3 py-2">
-                      <span className="block font-semibold">{nombre}</span>
-                      <span className="block text-sm text-tinta-suave">No puede conducir: {p.motivo}</span>
+                    <div className="flex items-center gap-3 rounded-xl bg-marco px-3 py-2">
+                      <Gomet id={familia.id} nombre={familia.progenitor.nombre} size="md" className="opacity-60" />
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{nombre}</span>
+                        <span className="block text-sm text-tinta-suave">No puede conducir: {p.motivo}</span>
+                      </span>
                     </div>
                   )}
                 </li>
               );
             })}
           </ul>
-          {error && <p role="alert" className="mt-2 font-medium text-red-800">{error}</p>}
+          {error && <p role="alert" className="mt-2 font-medium text-error">{error}</p>}
           <div className="mt-3 grid grid-cols-2 gap-2">
             {sel.turno ? (
               <button
                 type="button"
                 aria-disabled={ocupado || undefined}
                 onClick={() => elegir(null)}
-                className="min-h-11 rounded-xl border-2 border-red-700 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-40 aria-disabled:opacity-40"
+                className="boton-peligro px-2"
               >
                 Quitar conductor
               </button>
             ) : (
               <span />
             )}
-            <button type="button" onClick={() => ref.current?.close()} className="boton-secundario rounded-xl">Cancelar</button>
+            <button type="button" onClick={() => ref.current?.close()} className="boton-secundario">Cancelar</button>
           </div>
         </div>
       )}

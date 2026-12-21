@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Car } from "lucide-react";
 import { useRedirigirSiSesion } from "@/lib/sesion";
 import { useStore } from "@/lib/store";
+import Logo from "@/components/Logo";
 import SelectorEntrarComo from "@/components/SelectorEntrarComo";
+import TableroEjemplo from "@/components/TableroEjemplo";
 
 export default function Bienvenida() {
   const listo = useRedirigirSiSesion();
@@ -12,27 +13,27 @@ export default function Bienvenida() {
   if (!listo) return null;
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-10">
+    <main className="flex-1 overflow-y-auto">
       <title>Bienvenida · KidsGo</title>
-      <div className="flex flex-col items-center text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-marca text-white shadow-md">
-          <Car size={40} aria-hidden />
+      <div className="bg-tinta px-5 pb-5 pt-4 text-white">
+        <div className="flex items-center justify-between gap-2">
+          <Logo />
+          <p className="rounded-full bg-gomet-amarillo px-3 py-1 text-xs font-semibold text-tinta">Demo con datos ficticios</p>
         </div>
-        <h1 className="mt-4 text-4xl font-extrabold text-marca-oscuro">KidsGo</h1>
-        <p className="mt-2 text-lg text-tinta-suave">Comparte el camino al cole con familias de confianza.</p>
-        <p className="mt-3 rounded-full bg-acento/30 px-3 py-1 text-sm font-medium">Demo con datos ficticios</p>
-        {sesionTerminada && <p role="status" className="mt-3 rounded-2xl bg-red-50 px-4 py-2 font-medium text-red-800">Tu sesión ha terminado. Vuelve a entrar.</p>}
-        <div className="mt-6 flex w-full flex-col gap-3">
-          <Link href="/registro" className="boton min-h-12 text-lg">
-            Crear cuenta
-          </Link>
-          <Link href="/entrar" className="boton-secundario min-h-12 text-lg">
-            Entrar
-          </Link>
-        </div>
+        <h1 className="titulo mt-5">Comparte el camino al cole con familias de confianza</h1>
+        <p className="mt-2 text-white/85">Las familias de tu colegio se turnan para llevar a los niños. Cada semana, a la vista de todos.</p>
       </div>
-      <div className="mt-10">
-        <SelectorEntrarComo />
+      <div className="px-5 py-5">
+        {sesionTerminada && <p role="status" className="mb-4 rounded-2xl bg-error-suave px-4 py-3 font-medium text-error">Tu sesión ha terminado. Vuelve a entrar.</p>}
+        <TableroEjemplo />
+        <p className="mt-2 text-sm text-tinta-suave">Cada círculo es una familia. El de línea discontinua es un hueco libre: lo puede cubrir cualquiera del grupo.</p>
+        <div className="mt-5 flex flex-col gap-3">
+          <Link href="/registro" className="boton text-lg">Crear cuenta</Link>
+          <Link href="/entrar" className="boton-secundario text-lg">Entrar</Link>
+        </div>
+        <div className="mt-8">
+          <SelectorEntrarComo />
+        </div>
       </div>
     </main>
   );

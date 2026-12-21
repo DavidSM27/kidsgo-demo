@@ -5,6 +5,8 @@ import { useRef } from "react";
 export interface PestanaDef<T extends string> {
   id: T;
   texto: string;
+  /** Número pendiente: se muestra como insignia junto al texto. */
+  insignia?: number;
 }
 
 interface Props<T extends string> {
@@ -33,7 +35,7 @@ export default function Pestanas<T extends string>({ etiqueta, pestanas, activa,
 
   return (
     <>
-      <div role="tablist" aria-label={etiqueta} onKeyDown={teclado} style={{ gridTemplateColumns: `repeat(${pestanas.length}, minmax(0, 1fr))` }} className="mt-4 grid gap-1 rounded-2xl bg-marca-suave p-1">
+      <div role="tablist" aria-label={etiqueta} onKeyDown={teclado} className="mt-4 flex gap-0.5 overflow-x-auto rounded-xl bg-marco p-1">
         {pestanas.map((p, k) => (
           <button
             key={p.id}
@@ -46,10 +48,16 @@ export default function Pestanas<T extends string>({ etiqueta, pestanas, activa,
             aria-selected={activa === p.id}
             aria-controls={activa === p.id ? `${idBase}-panel` : undefined}
             tabIndex={activa === p.id ? 0 : -1}
-            onClick={() => onCambiar(p.id)}
-            className={`min-h-11 rounded-xl px-1 text-sm font-semibold ${activa === p.id ? "bg-white text-marca-oscuro shadow-sm" : "text-tinta-suave"}`}
+            onClick={(e) => { onCambiar(p.id); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
+            className={`min-h-12 min-w-fit flex-1 whitespace-nowrap rounded-lg px-1 text-sm font-semibold ${activa === p.id ? "bg-white text-accion-oscuro shadow-suave" : "text-tinta-suave hover:text-tinta"}`}
           >
             {p.texto}
+            {!!p.insignia && (
+              <span className="ml-1 rounded-full bg-gomet-amarillo px-1.5 py-0.5 text-xs font-bold text-tinta">
+                {p.insignia}
+                <span className="sr-only"> pendientes</span>
+              </span>
+            )}
           </button>
         ))}
       </div>

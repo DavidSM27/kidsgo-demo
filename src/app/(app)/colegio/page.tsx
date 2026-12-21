@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Download, Printer, RefreshCw, TriangleAlert } from "lucide-react";
+import Gomet from "@/components/Gomet";
 import Pestanas from "@/components/Pestanas";
 import { useData, useStore } from "@/lib/store";
 import { familiasVisibles, solicitudesPendientes, usuarioActual } from "@/lib/acceso";
@@ -53,23 +54,23 @@ function PanelQr() {
 
   return (
     <div>
-      <div className="cartel-qr rounded-2xl bg-white p-5 text-center shadow-sm">
-        <h2 className="text-xl font-bold">{colegio.nombre}</h2>
+      <div className="cartel-qr tarjeta p-5 text-center">
+        <h2 className="subtitulo">{colegio.nombre}</h2>
         <p className="text-lg print:text-3xl">Escanea para unirte a KidsGo</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {url ? <img src={url} alt={`Código QR de ${colegio.nombre}`} className="mx-auto mt-3 h-64 w-64 print:h-[22rem] print:w-[22rem]" /> : fallo ? <div className="mx-auto mt-3 max-w-64"><p role="alert" className="font-medium text-red-800">{fallo}</p><button type="button" onClick={() => { setFallo(""); setIntento((n) => n + 1); }} className="boton-secundario mt-2 w-full">Reintentar</button></div> : <div role="status" aria-label="Generando el QR" className="mx-auto mt-3 h-64 w-64 motion-safe:animate-pulse rounded-xl bg-marca-suave" />}
+        {url ? <img src={url} alt={`Código QR de ${colegio.nombre}`} className="mx-auto mt-3 h-64 w-64 print:h-[22rem] print:w-[22rem]" /> : fallo ? <div className="mx-auto mt-3 max-w-64"><p role="alert" className="font-medium text-error">{fallo}</p><button type="button" onClick={() => { setFallo(""); setIntento((n) => n + 1); }} className="boton-secundario mt-2 w-full">Reintentar</button></div> : <div role="status" aria-label="Generando el QR" className="mx-auto mt-3 h-64 w-64 motion-safe:animate-pulse rounded-xl bg-accion-suave" />}
         <p className="mt-2 text-sm text-tinta-suave">Versión {colegio.qrVersion}</p>
       </div>
       <div className="mt-4 flex flex-col gap-3">
         {url && (
-          <a href={url} download={`kidsgo-qr-${slug(colegio.nombre)}.png`} className="boton min-h-12">
+          <a href={url} download={`kidsgo-qr-${slug(colegio.nombre)}.png`} className="boton">
             <Download size={20} aria-hidden /> Descargar
           </a>
         )}
-        <button type="button" onClick={() => window.print()} className="boton-secundario min-h-12">
+        <button type="button" onClick={() => window.print()} className="boton-secundario">
           <Printer size={20} aria-hidden /> Imprimir
         </button>
-        <button type="button" onClick={regenerar} aria-disabled={ocupado || undefined} className="flex disabled:opacity-40 aria-disabled:opacity-40 min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-red-700 bg-white px-4 font-semibold text-red-800 hover:bg-red-50">
+        <button type="button" onClick={regenerar} aria-disabled={ocupado || undefined} className="boton-peligro">
           <RefreshCw size={20} aria-hidden /> Regenerar QR
         </button>
       </div>
@@ -85,19 +86,24 @@ function Solicitudes() {
   const [ocupado, ejecutar] = useOcupado();
   const [error, setError] = useState("");
   const resolver = (f: () => Promise<{ error?: string }>) => ejecutar(async () => setError((await f()).error ?? ""));
-  if (!pendientes.length) return <p className="rounded-2xl bg-white p-4 text-center text-tinta-suave shadow-sm">No hay solicitudes pendientes</p>;
+  if (!pendientes.length) return <p className="rounded-2xl bg-white p-4 text-center text-tinta-suave border-2 border-linea shadow-suave">Todo al día: no hay solicitudes pendientes. Cuando una familia escanee el QR, aparecerá aquí.</p>;
   return (
     <>
-    {error && <p role="alert" className="mb-2 font-medium text-red-800">{error}</p>}
+    {error && <p role="alert" className="mb-2 font-medium text-error">{error}</p>}
     <ul className="flex flex-col gap-3">
       {pendientes.map((f) => (
-        <li key={f.id} className="rounded-2xl bg-white p-4 shadow-sm">
-          <p className="font-semibold">{f.progenitor.nombre}</p>
-          <p className="text-sm text-tinta-suave">{f.hijos.length} {f.hijos.length === 1 ? "hijo/a" : "hijos/as"}: {textoHijos(f)}</p>
-          <p className="text-sm text-tinta-suave">Barrio: {f.barrio} · Solicitud: {fechaCorta(f.solicitadaEn)}</p>
+        <li key={f.id} className="tarjeta p-4">
+          <div className="flex items-center gap-3">
+            <Gomet id={f.id} nombre={f.progenitor.nombre} size="md" />
+            <div className="min-w-0">
+              <p className="font-semibold">{f.progenitor.nombre}</p>
+              <p className="text-sm text-tinta-suave">Barrio: {f.barrio} · Solicitud: {fechaCorta(f.solicitadaEn)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-sm text-tinta-suave">{f.hijos.length} {f.hijos.length === 1 ? "hijo/a" : "hijos/as"}: {textoHijos(f)}</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <button type="button" aria-disabled={ocupado || undefined} onClick={() => resolver(() => aprobar(f.id))} className="boton">Aprobar</button>
-            <button type="button" aria-disabled={ocupado || undefined} onClick={() => window.confirm(`¿Rechazar la solicitud de ${f.progenitor.nombre}?`) && resolver(() => rechazar(f.id))} className="min-h-11 rounded-xl border-2 border-red-700 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-40 aria-disabled:opacity-40">Rechazar</button>
+            <button type="button" aria-disabled={ocupado || undefined} onClick={() => resolver(() => aprobar(f.id))} className="boton px-2">Aprobar familia<span className="sr-only"> {f.progenitor.nombre}</span></button>
+            <button type="button" aria-disabled={ocupado || undefined} onClick={() => window.confirm(`¿Rechazar la solicitud de ${f.progenitor.nombre}?`) && resolver(() => rechazar(f.id))} className="boton-peligro px-2">Rechazar<span className="sr-only"> a {f.progenitor.nombre}</span></button>
           </div>
         </li>
       ))}
@@ -112,23 +118,29 @@ function Familias() {
   const baja = useStore((s) => s.darDeBaja);
   const [ocupado, ejecutar] = useOcupado();
   const [error, setError] = useState("");
-  if (!familias.length) return <p className="rounded-2xl bg-white p-4 text-center text-tinta-suave shadow-sm">No hay familias en la red</p>;
+  if (!familias.length) return <p className="rounded-2xl bg-white p-4 text-center text-tinta-suave border-2 border-linea shadow-suave">Todavía no hay familias en la red. Reparte el QR del colegio para que se unan.</p>;
   return (
     <>
-    {error && <p role="alert" className="mb-2 font-medium text-red-800">{error}</p>}
+    {error && <p role="alert" className="mb-2 font-medium text-error">{error}</p>}
     <ul className="flex flex-col gap-3">
       {familias.map((f) => (
-        <li key={f.id} className="rounded-2xl bg-white p-4 shadow-sm">
-          <p className="font-semibold">
-            {f.progenitor.nombre}
-            {f.estado === "rechazada" && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Rechazada</span>}
-          </p>
-          <p className="text-sm text-tinta-suave">{textoHijos(f)} · {f.barrio}</p>
+        <li key={f.id} className="tarjeta p-4">
+          <div className="flex items-center gap-3">
+            <Gomet id={f.id} nombre={f.progenitor.nombre} size="md" />
+            <div className="min-w-0">
+              <p className="font-semibold">
+                {f.progenitor.nombre}
+                {f.estado === "rechazada" && <span className="ml-2 rounded-full bg-error-suave px-2 py-0.5 text-xs font-semibold text-error">Rechazada</span>}
+              </p>
+              <p className="text-sm text-tinta-suave">{f.barrio}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-sm text-tinta-suave">{textoHijos(f)}</p>
           <button
             type="button"
             aria-disabled={ocupado || undefined}
             onClick={() => window.confirm(`¿Dar de baja a ${f.progenitor.nombre}? Saldrá de todos sus grupos.`) && void ejecutar(async () => setError((await baja(f.id)).error ?? ""))}
-            className="mt-3 min-h-11 rounded-xl border-2 border-red-700 px-4 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-40 aria-disabled:opacity-40"
+            className="boton-peligro mt-3 w-full"
           >
             Dar de baja
           </button>
@@ -168,32 +180,32 @@ function Verificaciones() {
 
   return (
     <div ref={raiz}>
-      <h2 ref={titulo} tabIndex={-1} className="mb-2 text-lg font-bold">Documentos en revisión</h2>
-      <p role="status" className={`mb-2 font-medium ${mensaje.error ? "text-red-800" : "text-marca-oscuro"}`}>{mensaje.texto}</p>
-      <p className="mb-3 flex items-start gap-2 rounded-xl border-2 border-acento bg-acento/20 p-3 text-sm font-semibold">
+      <h2 ref={titulo} tabIndex={-1} className="subtitulo mb-2">Documentos en revisión</h2>
+      <p role="status" className={`mb-2 font-medium ${mensaje.error ? "text-error" : "text-ok"}`}>{mensaje.texto}</p>
+      <p className="mb-3 flex items-start gap-2 rounded-xl bg-aviso-suave p-3 text-sm font-semibold text-aviso-texto">
         <TriangleAlert size={20} className="shrink-0" aria-hidden /> Demo: verificación simulada. No se sube ningún documento real
       </p>
       {!pendientes.length ? (
-        <p className="rounded-2xl bg-white p-4 text-center text-tinta-suave shadow-sm">No hay verificaciones pendientes</p>
+        <p className="rounded-2xl bg-white p-4 text-center text-tinta-suave border-2 border-linea shadow-suave">Todo al día: no hay documentos por revisar.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {pendientes.map(({ familia: f, tipos }) => (
-            <li key={f.id} className="rounded-2xl bg-white p-4 shadow-sm">
+            <li key={f.id} className="tarjeta p-4">
               <p className="font-semibold">{f.progenitor.nombre}</p>
               <ul className="mt-2 flex flex-col gap-3">
                 {tipos.map((t) => (
                   <li key={t}>
                     <p className="text-sm font-medium">{TEXTO_TIPO[t]}: en revisión</p>
                     <div className="mt-1 grid grid-cols-2 gap-2">
-                      <button type="button" aria-disabled={ocupado || undefined} data-aprobar={`${f.id}:${t}`} onClick={() => resolver(f.progenitor.nombre, f.id, t, true)} aria-label={`Marcar como verificado: ${TEXTO_TIPO[t]} de ${f.progenitor.nombre}`} className="boton aria-disabled:opacity-40">Marcar como verificado</button>
+                      <button type="button" aria-disabled={ocupado || undefined} data-aprobar={`${f.id}:${t}`} onClick={() => resolver(f.progenitor.nombre, f.id, t, true)} aria-label={`Marcar como verificado: ${TEXTO_TIPO[t]} de ${f.progenitor.nombre}`} className="boton px-2">Verificar documento</button>
                       <button
                         type="button"
                         onClick={() => window.confirm(`¿Rechazar ${TEXTO_TIPO[t].toLowerCase()} de ${f.progenitor.nombre}? Tendrá que volver a enviarlo.`) && resolver(f.progenitor.nombre, f.id, t, false)}
                         aria-label={`Rechazar: ${TEXTO_TIPO[t]} de ${f.progenitor.nombre}`}
                         aria-disabled={ocupado || undefined}
-                        className="min-h-11 rounded-2xl border-2 border-red-700 px-2 font-semibold text-red-800 hover:bg-red-50 aria-disabled:opacity-40"
+                        className="boton-peligro px-2"
                       >
-                        Rechazar
+                        Rechazar documento
                       </button>
                     </div>
                   </li>
@@ -213,17 +225,17 @@ export default function Colegio() {
   const n = solicitudesPendientes(data, usuarioId).length;
   const nv = totalVerificacionesPendientes(data, usuarioId);
   const [pestana, setPestana] = useState<Pestana>("qr");
-  const pestanas: { id: Pestana; texto: string }[] = [
-    { id: "qr", texto: "QR del centro" },
-    { id: "solicitudes", texto: n ? `Solicitudes (${n})` : "Solicitudes" },
+  const pestanas: { id: Pestana; texto: string; insignia?: number }[] = [
+    { id: "qr", texto: "QR" },
+    { id: "solicitudes", texto: "Solicitudes", insignia: n },
     { id: "familias", texto: "Familias" },
-    { id: "verificaciones", texto: nv ? `Verificaciones (${nv})` : "Verificaciones" },
+    { id: "verificaciones", texto: "Documentos", insignia: nv },
   ];
 
   return (
     <>
       <title>Colegio · KidsGo</title>
-      <h1 className="text-2xl font-bold">Panel del colegio</h1>
+      <h1 className="titulo">Panel del colegio</h1>
       <Pestanas etiqueta="Secciones del panel" idBase="colegio" pestanas={pestanas} activa={pestana} onCambiar={setPestana}>
         {pestana === "qr" && <PanelQr />}
         {pestana === "solicitudes" && <Solicitudes />}

@@ -2,19 +2,21 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Shuffle } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Shuffle, TriangleAlert } from "lucide-react";
+import Gomet, { GometVacio } from "@/components/Gomet";
 import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, horaDeFranja, miembrosDeGrupo, nombreCorto, puedeConducir, recuentoViajes, turnosDeGrupo, usuarioActual } from "@/lib/acceso";
 import { fechaLocal, franjaPasada, leerFecha, lunesDeSemana, NOMBRE_DIA, rangoSemana, rangoSemanaLargo, sumarDias } from "@/lib/fechas";
-import { DIAS_LABORABLES } from "@/lib/types";
-import type { Grupo, Tramo } from "@/lib/types";
+import type { Dia, Grupo, Tramo } from "@/lib/types";
 import { miValoracion, puedeValorar } from "@/lib/confianza";
 import { turnosDeHoyComoConductor } from "@/lib/viaje";
 import { useOcupado } from "@/lib/useOcupado";
 import DialogoConductor, { type Seleccion } from "./DialogoConductor";
 import DialogoValorar, { etiquetaViaje, type ViajeAValorar } from "./DialogoValorar";
 import EditorHorario from "./EditorHorario";
+import RutaDelDia from "./RutaDelDia";
 import RecuentoViajes from "./RecuentoViajes";
+import Tablero, { columnasSemana } from "./Tablero";
 
 const MAX_SEMANAS = 8;
 const TRAMO: Record<Tramo, string> = { ida: "Ida", vuelta: "Vuelta" };
@@ -72,114 +74,158 @@ export default function SemanaGrupo({ grupo, semana, onSemana }: Props) {
     botonEditar.current?.focus();
   };
 
+  const columnas = columnasSemana(grupo, lunes, hoy);
+  const [diaElegido, setDiaElegido] = useState<string | null>(null);
+  const diaRuta = columnas.find((c) => c.fecha === diaElegido) ?? columnas.find((c) => c.hoy && c.activa) ?? columnas.find((c) => c.activa) ?? columnas[0];
+  const diaTexto = (fecha: string, dia: Dia) => `${NOMBRE_DIA[dia][0].toUpperCase() + NOMBRE_DIA[dia].slice(1)} ${leerFecha(fecha).getDate()}`;
+  // Viajes de la semana con algo que hacer: conducir hoy, valorar o ya valorado.
+  const pendientesDeHacer = columnas.flatMap((c) =>
+    (["ida", "vuelta"] as const).flatMap((tramo) => {
+      const turno = turnos.find((t) => t.fecha === c.fecha && t.tramo === tramo);
+      if (!turno) return [];
+      const conduzco = viajesHoy.some((v) => v.turno.id === turno.id);
+      const valorable = puedeValorar(data, usuarioId, turno.id);
+      const nota = miValoracion(data, usuarioId, turno.id);
+      return conduzco || valorable || nota ? [{ turno, tramo, c, conduzco, valorable, nota }] : [];
+    }),
+  );
+
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" disabled={semana === 0} onClick={() => onSemana(semana - 1)} aria-label="Semana anterior" className="boton-secundario min-w-11 px-2!">
-          <ChevronLeft size={20} aria-hidden />
+        <button type="button" disabled={semana === 0} onClick={() => onSemana(semana - 1)} aria-label="Semana anterior" className="boton-secundario w-12 px-0">
+          <ChevronLeft size={22} aria-hidden />
         </button>
         <p className="text-center font-semibold" aria-live="polite">
           {semana === 0 ? (finDeSemana ? "Próxima semana" : "Esta semana") : `Semana del ${leerFecha(lunes).getDate()}`}
           <span className="block text-sm font-normal text-tinta-suave">{rangoSemana(lunes)}</span>
         </p>
-        <button type="button" disabled={semana >= MAX_SEMANAS} onClick={() => onSemana(semana + 1)} aria-label="Semana siguiente" className="boton-secundario min-w-11 px-2!">
-          <ChevronRight size={20} aria-hidden />
+        <button type="button" disabled={semana >= MAX_SEMANAS} onClick={() => onSemana(semana + 1)} aria-label="Semana siguiente" className="boton-secundario w-12 px-0">
+          <ChevronRight size={22} aria-hidden />
         </button>
       </div>
 
-      <ul className="mt-3 flex flex-col gap-2">
-        {DIAS_LABORABLES.map((dia, i) => {
-          const fecha = sumarDias(lunes, i);
-          const delGrupo = grupo.dias.includes(dia);
-          return (
-            <li key={dia} className={`rounded-2xl p-3 shadow-sm ${delGrupo ? "bg-white" : "bg-white/50 text-tinta-suave"}`}>
-              <p className="flex items-center gap-2 font-semibold">
-                {NOMBRE_DIA[dia][0].toUpperCase() + NOMBRE_DIA[dia].slice(1)} {leerFecha(fecha).getDate()}
-                {fecha === hoy && <span className="rounded-full bg-acento px-2 py-0.5 text-xs font-bold text-tinta">Hoy</span>}
-              </p>
-              {!delGrupo ? (
-                <p className="text-sm">Sin trayecto</p>
-              ) : (
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {(["ida", "vuelta"] as const).map((tramo) => {
-                    const turno = turnos.find((t) => t.fecha === fecha && t.tramo === tramo);
-                    const hora = horaDeFranja(grupo, tramo);
-                    const editable = !franjaPasada(fecha, hora, ahora) && (!turno || turno.estado === "pendiente");
-                    const inapto = !!turno && turno.estado === "pendiente" && !apto(turno.conductorFamiliaId);
-                    const quien = !turno ? "Sin conductor" : inapto ? `${nombre(turno.conductorFamiliaId)} ya no puede conducir` : nombre(turno.conductorFamiliaId);
-                    const cuerpo = (
-                      <>
-                        <span className="block text-sm font-semibold">{TRAMO[tramo]} {hora}</span>
-                        <span className={`block text-sm ${turno && !inapto ? "" : inapto ? "font-medium text-red-800" : "text-tinta-suave"}`}>{quien}</span>
-                        {turno?.estado === "completado" && (
-                          <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-marca-oscuro"><CheckCircle2 size={14} aria-hidden /> Hecho</span>
-                        )}
-                        {turno?.estado === "en_curso" && <span className="mt-1 block text-xs font-bold text-marca-oscuro">En curso</span>}
-                      </>
-                    );
-                    // Mi viaje de hoy: enlace al modo conductor (fuera del botón de editar, no se puede anidar).
-                    const enCurso = turno && viajesHoy.some((v) => v.turno.id === turno.id) ? turno : null;
-                    const empezar = enCurso && (
-                      <Link href={`/viaje/${enCurso.id}`} className="boton mt-1 w-full">
-                        {enCurso.estado === "en_curso" ? "Continuar viaje" : "Empezar viaje"}
-                      </Link>
-                    );
-                    return editable ? (
-                      <div key={tramo} className="flex flex-col">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          opener.current = e.currentTarget;
-                          setSel({ fecha, dia, tramo, turno });
-                        }}
-                        aria-label={`${TRAMO[tramo]} ${hora}, ${quien}. ${NOMBRE_DIA[dia][0].toUpperCase() + NOMBRE_DIA[dia].slice(1)} ${leerFecha(fecha).getDate()}. Cambiar conductor`}
-                        className="min-h-11 rounded-xl border-2 border-marca/40 bg-marca-suave/40 p-2 text-left hover:bg-marca-suave"
-                      >
-                        {cuerpo}
-                      </button>
-                      {empezar}
-                      </div>
-                    ) : (
-                      <div key={tramo} className="min-h-11 rounded-xl bg-black/5 p-2 text-left">
-                        {cuerpo}
-                        {empezar}
-                        {turno && puedeValorar(data, usuarioId, turno.id) ? (
-                          <button
-                            type="button"
-                            className="boton-secundario mt-1 w-full"
-                            aria-label={`Valorar el viaje de ${etiquetaViaje(fecha, tramo)} con ${nombre(turno.conductorFamiliaId)}`}
-                            onClick={() => setValorando({ turnoId: turno.id, conductor: nombre(turno.conductorFamiliaId), fecha, tramo })}
-                          >
-                            Valorar
-                          </button>
-                        ) : turno && miValoracion(data, usuarioId, turno.id) ? (
-                          <span id={`valorado-${turno.id}`} tabIndex={-1} className="mt-1 block text-xs font-bold text-marca-oscuro">
-                            Valorado <span aria-hidden>★{miValoracion(data, usuarioId, turno.id)}</span>
-                            <span className="sr-only">{miValoracion(data, usuarioId, turno.id)} de 5 estrellas</span>
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+      <div className="tarjeta mt-3 px-2 py-4">
+        <Tablero
+          etiqueta={`Conductores de la semana ${rangoSemanaLargo(lunes)}`}
+          columnas={columnas}
+          horas={{ ida: grupo.horaIda, vuelta: grupo.horaVuelta }}
+          celda={(c, tramo) => {
+            const { fecha, dia } = c;
+            const turno = turnos.find((t) => t.fecha === fecha && t.tramo === tramo);
+            const hora = horaDeFranja(grupo, tramo);
+            const editable = !franjaPasada(fecha, hora, ahora) && (!turno || turno.estado === "pendiente");
+            const inapto = !!turno && turno.estado === "pendiente" && !apto(turno.conductorFamiliaId);
+            const quien = !turno ? "Sin conductor" : inapto ? `${nombre(turno.conductorFamiliaId)} ya no puede conducir` : nombre(turno.conductorFamiliaId);
+            const estado = turno?.estado === "completado" ? ", hecho" : turno?.estado === "en_curso" ? ", en curso" : "";
+            const visual = turno ? (
+              <span className={`relative inline-flex rounded-full ${turno.estado === "en_curso" ? "ring-2 ring-accion ring-offset-2" : ""} ${inapto ? "opacity-60 ring-2 ring-error ring-offset-2" : ""}`}>
+                <Gomet id={turno.conductorFamiliaId} nombre={nombre(turno.conductorFamiliaId)} size="md" hecho={turno.estado === "completado"} />
+                {inapto && <TriangleAlert size={16} className="absolute -right-1 -top-1 rounded-full bg-white text-error" aria-hidden />}
+              </span>
+            ) : (
+              <GometVacio size="md" mas={editable} />
+            );
+            return editable ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  opener.current = e.currentTarget;
+                  setSel({ fecha, dia, tramo, turno });
+                }}
+                aria-label={`${TRAMO[tramo]} ${hora}, ${quien}. ${diaTexto(fecha, dia)}. ${turno ? "Cambiar conductor" : "Asignar conductor"}`}
+                className="flex min-h-12 w-full items-center justify-center rounded-xl hover:bg-white/70"
+              >
+                {visual}
+              </button>
+            ) : (
+              <span role="img" aria-label={`${TRAMO[tramo]} ${hora}, ${quien}${estado}. ${diaTexto(fecha, dia)}`} className="flex min-h-12 w-full items-center justify-center">
+                {visual}
+              </span>
+            );
+          }}
+        />
+        <ul aria-label="Familias del grupo" className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t-2 border-linea px-2 pt-3">
+          {miembros.map(({ familia }) => (
+            <li key={familia.id} className="flex items-center gap-2 text-sm">
+              <Gomet id={familia.id} nombre={familia.progenitor.nombre} size="sm" />
+              {nombreCorto(familia)}{familia.id === yoId ? " (tú)" : ""}
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+        <p className="mt-2 px-2 text-sm text-tinta-suave">Toca un círculo para elegir quién conduce. El círculo discontinuo es un hueco sin conductor.</p>
+      </div>
 
-      <div className="mt-3 flex flex-col gap-2">
+      {pendientesDeHacer.length > 0 && (
+        <section aria-labelledby="para-hacer" className="mt-4">
+          <h2 id="para-hacer" className="subtitulo">Para hacer</h2>
+          <ul className="mt-2 flex flex-col gap-2">
+            {pendientesDeHacer.map(({ turno, tramo, c, conduzco, valorable, nota }) => (
+              <li key={turno.id} className="tarjeta flex flex-wrap items-center gap-3 p-3">
+                <Gomet id={turno.conductorFamiliaId} nombre={nombre(turno.conductorFamiliaId)} size="sm" />
+                <p className="min-w-0 flex-1 text-sm">
+                  <span className="block font-semibold">{diaTexto(c.fecha, c.dia)} · {TRAMO[tramo]} {horaDeFranja(grupo, tramo)}</span>
+                  <span className="block text-tinta-suave">Conduce {nombre(turno.conductorFamiliaId)}</span>
+                </p>
+                {conduzco && (
+                  <Link href={`/viaje/${turno.id}`} className="boton w-full">
+                    {turno.estado === "en_curso" ? "Continuar viaje" : "Empezar viaje"}
+                  </Link>
+                )}
+                {valorable ? (
+                  <button
+                    type="button"
+                    className="boton-secundario w-full"
+                    aria-label={`Valorar el viaje de ${etiquetaViaje(c.fecha, tramo)} con ${nombre(turno.conductorFamiliaId)}`}
+                    onClick={() => setValorando({ turnoId: turno.id, conductor: nombre(turno.conductorFamiliaId), fecha: c.fecha, tramo })}
+                  >
+                    Valorar viaje
+                  </button>
+                ) : nota ? (
+                  <span id={`valorado-${turno.id}`} tabIndex={-1} className="inline-flex items-center gap-1 rounded-full bg-ok-suave px-2 py-1 text-xs font-bold text-ok">
+                    <CheckCircle2 size={14} aria-hidden /> Valorado <span aria-hidden>★{nota}</span>
+                    <span className="sr-only">{nota} de 5 estrellas</span>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="ruta-dia" className="tarjeta mt-4 p-4">
+        <h2 id="ruta-dia" className="subtitulo">Ruta del día</h2>
+        <div role="group" aria-label="Día de la ruta" className="mt-2 grid grid-cols-5 gap-1">
+          {columnas.map((c) => (
+            <button
+              key={c.dia}
+              type="button"
+              aria-pressed={c.fecha === diaRuta.fecha}
+              aria-label={diaTexto(c.fecha, c.dia)}
+              onClick={() => setDiaElegido(c.fecha)}
+              className={`min-h-12 rounded-xl border-2 text-sm font-bold ${c.fecha === diaRuta.fecha ? "border-accion bg-accion text-white" : "border-linea text-tinta hover:bg-accion-suave"}`}
+            >
+              {NOMBRE_DIA[c.dia][0].toUpperCase()}{c.numero}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3">
+          <RutaDelDia turno={turnos.find((t) => t.fecha === diaRuta.fecha && t.tramo === "ida")} />
+        </div>
+      </section>
+
+      <div className="mt-4 flex flex-col gap-2">
         <button type="button" onClick={repartir} aria-disabled={ocupado || undefined} className="boton-secundario">
-          <Shuffle size={18} aria-hidden /> Repartir automáticamente
+          <Shuffle size={18} aria-hidden /> Repartir conductores
         </button>
-        <p role="status" className="font-medium text-marca-oscuro">{mensaje}</p>
-        {error && <p role="alert" className="font-medium text-red-800">{error}</p>}
+        <p role="status" className="font-medium text-ok">{mensaje}</p>
+        {error && <p role="alert" className="font-medium text-error">{error}</p>}
       </div>
 
       <RecuentoViajes recuento={recuento} nombre={nombre} yoId={yoId} />
 
       <button ref={botonEditar} type="button" onClick={() => setEditando(!editando)} aria-expanded={editando} className="boton-secundario mt-4 w-full">
-        <Pencil size={18} aria-hidden /> Editar horario
+        <Pencil size={18} aria-hidden /> Cambiar días y horas
       </button>
       {editando && (
         <EditorHorario

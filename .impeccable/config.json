@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/trayecto/Tablero.tsx"
+        ],
+        "createdAt": "2026-12-21T22:30:22.916Z",
+        "reason": "agent triage: the flagged borders are the full 2px frame around today's column (header + cells), the 'hoy resaltado con un marco' in the direction contract, not a one-sided accent"
+      }
+    ]
+  }
+}

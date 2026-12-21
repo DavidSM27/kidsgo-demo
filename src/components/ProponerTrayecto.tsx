@@ -6,6 +6,7 @@ import { useData, useStore } from "@/lib/store";
 import { comparteGrupo, familiaDeUsuario, gruposVisibles, solicitudPendienteEntre, usuarioActual } from "@/lib/acceso";
 import { useOcupado } from "@/lib/useOcupado";
 import type { Familia } from "@/lib/types";
+import { nombreGrupo } from "@/lib/grupo";
 
 /** Botón de la tarjeta: solicitud enviada (con cancelar), ya compartes trayecto o proponer. */
 export default function ProponerTrayecto({ familia }: { familia: Familia }) {
@@ -36,10 +37,10 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
 
   if (!yo) return null;
   if (pendiente) {
-    if (!hayEnviada) return <p className="text-sm font-semibold text-marca-oscuro">Te ha enviado una solicitud: respóndela arriba.</p>;
+    if (!hayEnviada) return <p className="text-sm font-semibold text-accion-oscuro">Te ha enviado una solicitud: respóndela arriba.</p>;
     return (
       <div ref={estadoEnviada} role="status" tabIndex={-1} className="flex flex-wrap items-center gap-3 rounded-xl outline-offset-4">
-        <span className="text-sm font-semibold text-marca-oscuro">Solicitud enviada</span>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-ok"><Check size={16} aria-hidden /> Solicitud enviada</span>
         <button
           type="button"
           aria-disabled={ocupado || undefined}
@@ -59,7 +60,7 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
   }
   if (comparteGrupo(data, yo.id, familia.id)) {
     return (
-      <p className="flex min-h-11 items-center gap-1 text-sm font-semibold text-marca-oscuro">
+      <p className="flex min-h-12 items-center gap-1 text-sm font-semibold text-ok">
         <Check size={16} aria-hidden /> Ya compartes trayecto
       </p>
     );
@@ -89,19 +90,19 @@ export default function ProponerTrayecto({ familia }: { familia: Familia }) {
       <button ref={botonProponer} type="button" onClick={abrir} className="boton w-full">
         Proponer trayecto<span className="sr-only"> a {familia.progenitor.nombre}</span>
       </button>
-      <dialog ref={dialogo} aria-label={titulo} className="m-auto w-[calc(100%-2rem)] max-w-[22rem] rounded-2xl p-5 shadow-xl backdrop:bg-black/50">
+      <dialog ref={dialogo} aria-label={titulo} className="m-auto w-[calc(100%-2rem)] max-w-[22rem] rounded-2xl border-2 border-linea p-5 shadow-flota backdrop:bg-tinta/50">
         <form onSubmit={enviarYa}>
-          <h2 className="text-lg font-bold">{titulo}</h2>
+          <h2 className="subtitulo">{titulo}</h2>
           <fieldset className="mt-3 flex flex-col gap-2">
             <legend className="text-sm text-tinta-suave">¿Cómo quieres compartir?</legend>
-            {[{ id: "nuevo", texto: "Crear un grupo nuevo" }, ...misGrupos.map((g) => ({ id: g.id, texto: `Invitar a ${g.nombre}` }))].map((o) => (
-              <label key={o.id} className="flex min-h-11 items-center gap-3 rounded-xl border border-black/10 px-3">
-                <input type="radio" name="eleccion" value={o.id} checked={eleccion === o.id} onChange={() => setEleccion(o.id)} className="size-5 accent-marca" />
+            {[{ id: "nuevo", texto: "Crear un grupo nuevo" }, ...misGrupos.map((g) => ({ id: g.id, texto: `Invitar a ${nombreGrupo(g)}` }))].map((o) => (
+              <label key={o.id} className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-linea px-3">
+                <input type="radio" name="eleccion" value={o.id} checked={eleccion === o.id} onChange={() => setEleccion(o.id)} className="size-5 accent-accion" />
                 {o.texto}
               </label>
             ))}
           </fieldset>
-          {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 text-sm font-semibold text-error">{error}</p>}
           <div className="mt-4 flex gap-3">
             <button type="button" aria-disabled={ocupado || undefined} onClick={() => !ocupado && dialogo.current?.close()} className="boton-secundario flex-1">
               Cerrar

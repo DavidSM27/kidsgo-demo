@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useData, useStore } from "@/lib/store";
 import { useRedirigirSiSesion } from "@/lib/sesion";
@@ -147,25 +148,33 @@ export default function Registro() {
         }}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="shrink-0 px-6 pt-6">
-          <Link
-            href="/"
-            onClick={(e) => {
-              if (hayDatos && !window.confirm("Si sales, se perderán los datos que has escrito. ¿Salir?")) e.preventDefault();
-            }}
-            className="inline-flex min-h-11 items-center text-marca-oscuro underline"
-          >
-            Salir
-          </Link>
-          <p className="rounded-xl bg-acento/30 px-3 py-2 text-sm font-medium">Demo: usa datos inventados</p>
-          <p className="mt-3 text-sm font-semibold text-tinta-suave">Paso {paso} de {TOTAL}</p>
-          <div role="progressbar" aria-label="Progreso del registro" aria-valuemin={1} aria-valuemax={TOTAL} aria-valuenow={paso} className="mt-1 h-2 rounded-full bg-marca-suave">
-            <div className="h-2 rounded-full bg-marca motion-safe:transition-all" style={{ width: `${(paso / TOTAL) * 100}%` }} />
+        <div className="shrink-0 px-5 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            {paso > 1 ? (
+              <button type="button" onClick={atras} aria-disabled={enviando || undefined} className="boton-texto -ml-3"><ArrowLeft size={20} aria-hidden /> Atrás</button>
+            ) : (
+              <Link
+                href="/"
+                onClick={(e) => {
+                  if (hayDatos && !window.confirm("Si sales, se perderán los datos que has escrito. ¿Salir?")) e.preventDefault();
+                }}
+                className="boton-texto -ml-3"
+              >
+                <ArrowLeft size={20} aria-hidden /> Salir
+              </Link>
+            )}
+            <p className="rounded-full bg-aviso-suave px-3 py-1 text-xs font-semibold text-aviso-texto">Demo: usa datos inventados</p>
+          </div>
+          <p className="mt-2 text-sm font-semibold text-tinta-suave">Paso {paso} de {TOTAL}</p>
+          <div role="progressbar" aria-label="Progreso del registro" aria-valuemin={1} aria-valuemax={TOTAL} aria-valuenow={paso} className="mt-1 flex gap-1">
+            {Array.from({ length: TOTAL }, (_, i) => (
+              <span key={i} className={`h-2 flex-1 rounded-full ${i < paso ? "bg-accion" : "bg-marco"}`} />
+            ))}
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <h1 ref={tituloRef} tabIndex={-1} className="mb-3 text-2xl font-bold outline-none">{TITULOS[paso - 1]}</h1>
+        <div className="flex-1 overflow-y-auto px-5 py-5">
+          <h1 ref={tituloRef} tabIndex={-1} className="titulo mb-4 outline-none">{TITULOS[paso - 1]}</h1>
           {paso === 1 && <PasoDatos nombre={nombre} email={email} password={password} onNombre={setNombre} onEmail={setEmail} onPassword={setPassword} {...comunes} />}
           {paso === 2 && <PasoMunicipio municipios={data.municipios} valor={municipioId} onCambio={(v) => { setMunicipioId(v); setColegioId(""); setCasa(null); }} {...comunes} />}
           {paso === 3 && <PasoColegio colegios={data.colegios.filter((c) => c.municipioId === municipioId)} valor={colegioId} onCambio={setColegioId} {...comunes} />}
@@ -173,12 +182,11 @@ export default function Registro() {
           {paso === 5 && <PasoHorarios horarios={horarios} onHorarios={setHorarios} {...comunes} />}
           {paso === 6 && <PasoCoche coche={coche} plazas={plazas} onCoche={setCoche} onPlazas={setPlazas} {...comunes} />}
           {paso === 7 && municipio && <PasoZona centro={municipio.centro} casa={casa} onCasa={setCasa} {...comunes} />}
-          {errorEnvio && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 font-medium text-red-800">{errorEnvio}</p>}
+          {errorEnvio && <p role="alert" className="mt-3 rounded-2xl bg-error-suave p-3 font-medium text-error">{errorEnvio}</p>}
         </div>
 
-        <div className="flex shrink-0 gap-3 border-t border-black/10 bg-white px-6 py-3">
-          {paso > 1 && <button type="button" onClick={atras} aria-disabled={enviando || undefined} className="boton-secundario min-h-12 text-lg">Atrás</button>}
-          <button type="submit" aria-disabled={enviando || undefined} className="boton min-h-12 flex-1 text-lg">{enviando ? "Creando cuenta…" : paso === TOTAL ? "Crear cuenta" : "Siguiente"}</button>
+        <div className="shrink-0 border-t-2 border-linea bg-white px-5 py-3">
+          <button type="submit" aria-disabled={enviando || undefined} className="boton w-full text-lg">{enviando ? "Creando cuenta…" : paso === TOTAL ? "Crear cuenta" : "Siguiente"}</button>
         </div>
       </form>
     </main>

@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Rubik } from "next/font/google";
 import "./globals.css";
 import Sincronizador from "@/components/Sincronizador";
+
+const rubik = Rubik({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-rubik", display: "swap" });
 
 export const metadata: Metadata = {
   // Sin `title` aquí: cada página pone el suyo con <title> ("Sección · KidsGo") y el de los metadatos ganaría siempre.
@@ -10,17 +13,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f766e",
+  themeColor: "#1d2a44",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" className={rubik.variable}>
       <body className="md:flex md:min-h-dvh md:items-center md:justify-center">
         {/* Marco de móvil: pantalla completa en móvil, 390x844 centrado en escritorio. */}
-        <div className="marco-movil relative flex h-dvh w-full flex-col overflow-hidden bg-fondo md:h-[844px] md:max-h-[calc(100dvh-2rem)] md:w-[390px] md:rounded-[2.5rem] md:shadow-2xl md:ring-8 md:ring-white">
+        <div className="marco-movil relative flex h-dvh w-full flex-col overflow-hidden bg-fondo md:h-[844px] md:max-h-[calc(100dvh-2rem)] md:w-[390px] md:rounded-[2rem] md:border-2 md:border-linea md:shadow-flota">
           <Sincronizador />
           {children}
         </div>

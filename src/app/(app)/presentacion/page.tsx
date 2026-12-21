@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Pause, Play, RotateCcw, Square } from "lucide-react";
+import { Pause, Play, RotateCcw, School, Square } from "lucide-react";
+import Gomet from "@/components/Gomet";
 import IconoAviso from "@/components/IconoAviso";
 import MapaRuta from "@/components/mapa/MapaRutaDinamico";
 import { limpiarSimulacionAlSalir, useData, useStore } from "@/lib/store";
@@ -11,6 +12,7 @@ import { horaLocal } from "@/lib/fechas";
 import { distanciaKm } from "@/lib/geo";
 import type { LatLng, PuntoRecogida } from "@/lib/types";
 import { avisosVisibles, progresoViaje, viajeSimulado } from "@/lib/viaje";
+import { nombreGrupo } from "@/lib/grupo";
 
 
 const DURACION_MS = 30_000;
@@ -175,7 +177,7 @@ export default function Presentacion() {
     return (
       <>
         <title>Modo presentación · KidsGo</title>
-        <h1 className="text-2xl font-bold">Modo presentación</h1>
+        <h1 className="titulo">Modo presentación</h1>
         <p className="mt-2 text-tinta-suave">No disponible para la administración del colegio.</p>
       </>
     );
@@ -184,9 +186,9 @@ export default function Presentacion() {
     return (
       <>
         <title>Modo presentación · KidsGo</title>
-        <h1 className="text-2xl font-bold">Modo presentación</h1>
-        <p className="mt-2 text-tinta-suave">Necesitas formar parte de un grupo de trayecto para simular un viaje.</p>
-        <Link href="/trayectos" className="boton-secundario mt-4">Ir a Trayectos</Link>
+        <h1 className="titulo">Modo presentación</h1>
+        <p className="mt-2 text-tinta-suave">Para simular un viaje necesitas estar en un grupo de trayecto. Busca familias cerca y propón uno.</p>
+        <Link href="/familias" className="boton mt-4">Buscar familias cerca</Link>
       </>
     );
   }
@@ -194,7 +196,7 @@ export default function Presentacion() {
   return (
     <>
       <title>Modo presentación · KidsGo</title>
-      <h1 ref={tituloRef} tabIndex={-1} className="text-2xl font-bold outline-none">Modo presentación</h1>
+      <h1 ref={tituloRef} tabIndex={-1} className="titulo outline-none">Modo presentación</h1>
       {fase === "inicio" || !viaje ? (
         <>
           <p className="mt-2">Simula un viaje completo en unos 30 segundos: un coche recorre la ruta, recoge a cada familia y llega al colegio mientras saltan los avisos.</p>
@@ -202,27 +204,27 @@ export default function Presentacion() {
           {grupos.length > 1 && (
             <label className="mt-4 block font-semibold">
               Trayecto
-              <select value={grupoId} onChange={(e) => setElegido(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border-2 border-black/20 bg-white px-3 font-normal">
+              <select value={grupoId} onChange={(e) => setElegido(e.target.value)} className="campo mt-1 font-normal">
                 {grupos.map((g) => (
-                  <option key={g.id} value={g.id}>{g.nombre}</option>
+                  <option key={g.id} value={g.id}>{nombreGrupo(g)}</option>
                 ))}
               </select>
             </label>
           )}
-          {grupos.length === 1 && <p className="mt-4 font-semibold">Trayecto: <span className="font-normal">{grupos[0].nombre}</span></p>}
+          {grupos.length === 1 && <p className="mt-4 font-semibold">Trayecto: <span className="font-normal">{nombreGrupo(grupos[0])}</span></p>}
           <button type="button" className="boton mt-4 min-h-14 w-full text-lg" aria-disabled={preparando || undefined} onClick={() => void empezar()}>
             <Play size={20} aria-hidden /> {preparando ? "Preparando…" : "Empezar simulación"}
           </button>
-          {error && <p role="alert" className="mt-2 font-medium text-red-800">{error}</p>}
+          {error && <p role="alert" className="mt-2 font-medium text-error">{error}</p>}
         </>
       ) : (
         <>
-          <p className="text-tinta-suave">{viaje.grupo.nombre} · ida al colegio</p>
+          <p className="text-tinta-suave">{nombreGrupo(viaje.grupo)} · ida al colegio</p>
           <div className="mt-3">
             <MapaRuta puntos={sim!.puntos} colegio={viaje.colegio.ubicacion} colegioNombre={viaje.colegio.nombre} coche={coche} />
           </div>
-          {error && <p role="alert" className="mt-2 font-medium text-red-800">{error}</p>}
-          <p role="status" className="mt-2 font-semibold text-marca-oscuro">
+          {error && <p role="alert" className="mt-2 font-medium text-error">{error}</p>}
+          <p role="status" className="mt-2 font-semibold text-accion-oscuro">
             {fase === "corriendo" ? "Simulación en marcha" : fase === "pausado" ? "Simulación en pausa" : "Simulación terminada: han llegado al colegio"}
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -242,16 +244,40 @@ export default function Presentacion() {
             )}
           </div>
 
-          <section aria-labelledby="ve-familia" className="mt-4 rounded-2xl bg-white p-3 shadow-sm">
-            <h2 id="ve-familia" className="font-bold">Lo que ve la familia</h2>
-            <p className="mt-1 flex items-center gap-2 rounded-xl bg-marca-suave px-3 py-2 font-semibold text-marca-oscuro">{progresoViaje(viaje)}</p>
+          <section aria-labelledby="linea-ruta" className="mt-4">
+            <h2 id="linea-ruta" className="subtitulo">La ruta, parada a parada</h2>
+            <ol className="mt-3 flex flex-col">
+              {viaje.paradas.map((p) => {
+                const fam = data.familias.find((f) => f.id === p.familiaId);
+                const hecho = !!(p.familiaId && viaje.estado.recogidas[p.familiaId]);
+                return (
+                  <li key={p.punto.id} className="relative min-h-14 pb-3 pl-14 before:absolute before:left-5 before:top-0 before:bottom-0 before:w-0.5 before:-translate-x-1/2 before:bg-tinta/25 before:content-['']">
+                    <span className="absolute left-0 top-0">
+                      {fam ? <Gomet id={fam.id} nombre={fam.progenitor.nombre} size="md" hecho={hecho} /> : <span aria-hidden className="block size-10 rounded-full border-2 border-dashed border-tinta-suave" />}
+                    </span>
+                    <p className="font-semibold">{p.punto.nombre}</p>
+                    <p className="text-sm text-tinta-suave">{hecho ? "Recogido" : "Pendiente"}</p>
+                  </li>
+                );
+              })}
+              <li className="relative pl-14">
+                <span aria-hidden className="absolute left-0 top-0 flex size-10 items-center justify-center rounded-full bg-tinta text-white"><School size={20} /></span>
+                <p className="font-semibold">{viaje.colegio.nombre}</p>
+                <p className="text-sm text-tinta-suave">{viaje.estado.llegada ? "Han llegado" : "Final del trayecto"}</p>
+              </li>
+            </ol>
+          </section>
+
+          <section aria-labelledby="ve-familia" className="tarjeta mt-4 p-4">
+            <h2 id="ve-familia" className="subtitulo">Lo que ve la familia</h2>
+            <p className="mt-2 flex items-center gap-2 rounded-xl bg-accion-suave px-3 py-2 font-semibold text-accion-oscuro">{progresoViaje(viaje)}</p>
             {avisos.length === 0 ? (
-              <p className="mt-1 text-sm text-tinta-suave">Aquí irán saliendo los avisos.</p>
+              <p className="mt-2 text-sm text-tinta-suave">Aquí irán saliendo los avisos.</p>
             ) : (
               <ul className="mt-2 flex flex-col gap-2">
                 {avisos.map((a) => (
                   <li key={a.id} className="flex items-start gap-3">
-                    <span className="mt-0.5 text-marca-oscuro"><IconoAviso tipo={a.tipo} /></span>
+                    <span className="mt-0.5 text-accion-oscuro"><IconoAviso tipo={a.tipo} /></span>
                     <p className="min-w-0 flex-1 font-medium">{a.texto}</p>
                     <time dateTime={a.fecha} className="shrink-0 text-sm font-semibold text-tinta-suave">{horaLocal(new Date(a.fecha))}</time>
                   </li>

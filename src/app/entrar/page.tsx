@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useRedirigirSiSesion } from "@/lib/sesion";
 import { useOcupado } from "@/lib/useOcupado";
@@ -23,22 +24,22 @@ export default function Entrar() {
   };
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-8">
+    <main className="flex-1 overflow-y-auto px-5 py-5">
       <title>Entrar · KidsGo</title>
-      <Link href="/" className="inline-flex min-h-11 items-center text-marca-oscuro underline">Volver</Link>
-      <h1 className="text-2xl font-bold">Entrar</h1>
-      <p className="mt-2 rounded-xl bg-acento/30 px-3 py-2 text-sm font-medium">Demo: usa datos inventados</p>
+      <Link href="/" className="boton-texto -ml-3 w-fit"><ArrowLeft size={20} aria-hidden /> Atrás</Link>
+      <h1 className="titulo">Entrar</h1>
+      <p className="mt-2 w-fit rounded-full bg-aviso-suave px-3 py-1 text-sm font-medium text-aviso-texto">Demo con datos ficticios</p>
       <form onSubmit={enviar} className="mt-4 flex flex-col gap-4">
         <div>
           <label htmlFor="email" className="font-medium">Email</label>
-          <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-black/20 bg-white px-3" />
+          <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="campo mt-1" />
         </div>
         <div>
           <label htmlFor="password" className="font-medium">Contraseña</label>
-          <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-black/20 bg-white px-3" />
+          <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="campo mt-1" />
         </div>
-        {error && <p role="alert" className="font-medium text-red-700">{error}</p>}
-        <button type="submit" aria-disabled={ocupado || undefined} className="boton min-h-12 text-lg">{ocupado ? "Entrando…" : "Entrar"}</button>
+        {error && <p role="alert" className="rounded-xl bg-error-suave px-3 py-2 font-medium text-error">{error}. Revísalos o entra con una cuenta de ejemplo.</p>}
+        <button type="submit" aria-disabled={ocupado || undefined} className="boton text-lg">{ocupado ? "Entrando…" : "Entrar"}</button>
       </form>
       <div className="mt-10">
         <SelectorEntrarComo />

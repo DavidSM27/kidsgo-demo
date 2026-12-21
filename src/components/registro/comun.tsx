@@ -17,14 +17,14 @@ export interface PasoProps {
   limpiar: (...claves: string[]) => void;
 }
 
-export const entradaCls = "mt-1 min-h-11 w-full rounded-xl border border-black/20 bg-white px-3";
+export const entradaCls = "campo mt-1";
 
 export function Campo({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="font-medium">{label}</label>
+      <label htmlFor={id} className="font-semibold">{label}</label>
       {children}
-      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm font-medium text-red-700">{error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm font-medium text-error">{error}</p>}
     </div>
   );
 }

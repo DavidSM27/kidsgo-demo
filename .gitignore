@@ -43,3 +43,10 @@ next-env.d.ts
 # herramientas locales y certificados de `npm run dev:https`
 /.omc/
 /certificates/
+
+# material de trabajo de la herramienta de diseño
+/.impeccable/before/
+/.impeccable/review/
+/.impeccable/questions/
+/.impeccable/mocks/
+/.impeccable/hook.cache.json

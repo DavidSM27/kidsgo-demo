@@ -28,13 +28,13 @@ export default function EditorHorario({ grupo, onGuardar, onCancelar }: { grupo:
   const hora = (clave: string, texto: string, valor: string, set: (v: string) => void, err: string) => (
     <div>
       <label htmlFor={`${id}-${clave}`} className="block text-sm font-semibold">{texto}</label>
-      <input id={`${id}-${clave}`} type="time" value={valor} onChange={(e) => set(e.target.value)} aria-invalid={intento && !!err} aria-describedby={intento && err ? `${id}-${clave}-err` : undefined} className="mt-1 min-h-11 w-full rounded-xl border-2 border-black/20 px-3" />
-      {intento && err && <p id={`${id}-${clave}-err`} className="mt-1 text-sm font-medium text-red-800">{err}</p>}
+      <input id={`${id}-${clave}`} type="time" value={valor} onChange={(e) => set(e.target.value)} aria-invalid={intento && !!err} aria-describedby={intento && err ? `${id}-${clave}-err` : undefined} className="campo mt-1" />
+      {intento && err && <p id={`${id}-${clave}-err`} className="mt-1 text-sm font-medium text-error">{err}</p>}
     </div>
   );
 
   return (
-    <form onSubmit={guardar} noValidate className="mt-3 rounded-2xl bg-white p-4 shadow-sm">
+    <form onSubmit={guardar} noValidate className="mt-3 tarjeta p-4">
       <fieldset aria-describedby={intento && errDias ? `${id}-dias-err` : undefined}>
         <legend className="text-sm font-semibold">Días del trayecto</legend>
         <div className="mt-1 flex gap-2">
@@ -45,20 +45,20 @@ export default function EditorHorario({ grupo, onGuardar, onCancelar }: { grupo:
               aria-pressed={dias.includes(d)}
               aria-label={NOMBRE_DIA[d]}
               onClick={() => setDias(dias.includes(d) ? dias.filter((x) => x !== d) : [...dias, d])}
-              className={`min-h-11 flex-1 rounded-xl border-2 border-marca font-bold ${dias.includes(d) ? "bg-marca text-white" : "bg-white text-marca-oscuro"}`}
+              className={`min-h-12 flex-1 rounded-xl border-2 font-bold ${dias.includes(d) ? "border-accion bg-accion text-white" : "border-linea bg-white text-tinta"}`}
             >
               {LETRA_DIA[d]}
             </button>
           ))}
         </div>
-        {intento && errDias && <p id={`${id}-dias-err`} className="mt-1 text-sm font-medium text-red-800">{errDias}</p>}
+        {intento && errDias && <p id={`${id}-dias-err`} className="mt-1 text-sm font-medium text-error">{errDias}</p>}
       </fieldset>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {hora("ida", "Hora de ida", ida, setIda, errIda)}
         {hora("vuelta", "Hora de vuelta", vuelta, setVuelta, errVuelta)}
       </div>
       <p className="mt-2 text-xs text-tinta-suave">Si quitas un día, se borran sus turnos por hacer.</p>
-      {errorGuardar && <p role="alert" className="mt-2 font-medium text-red-800">{errorGuardar}</p>}
+      {errorGuardar && <p role="alert" className="mt-2 font-medium text-error">{errorGuardar}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="submit" aria-disabled={ocupado || undefined} className="boton">Guardar horario</button>
         <button type="button" onClick={onCancelar} className="boton-secundario">Cancelar</button>

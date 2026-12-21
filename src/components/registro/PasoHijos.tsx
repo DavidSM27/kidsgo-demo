@@ -16,7 +16,7 @@ export default function PasoHijos({ hijos, onHijos, onErrores, errores, limpiar 
     <div className="flex flex-col gap-4">
       <p className="text-sm text-tinta-suave">Solo necesitamos el nombre y el curso.</p>
       {hijos.map((h, i) => (
-        <div key={i} className="rounded-2xl bg-white p-4 shadow-sm">
+        <div key={i} className="tarjeta p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Hijo/a {i + 1}</h2>
             {hijos.length > 1 && (
@@ -27,7 +27,7 @@ export default function PasoHijos({ hijos, onHijos, onErrores, errores, limpiar 
                   onErrores((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith("hijo-"))));
                 }}
                 aria-label={`Quitar hijo/a ${i + 1}`}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-red-700 hover:bg-red-50"
+                className="flex min-h-12 min-w-12 items-center justify-center rounded-xl text-error hover:bg-error-suave"
               >
                 <Trash2 size={20} aria-hidden />
               </button>
@@ -47,7 +47,7 @@ export default function PasoHijos({ hijos, onHijos, onErrores, errores, limpiar 
         </div>
       ))}
       {hijos.length < MAX_HIJOS && (
-        <button type="button" onClick={() => onHijos([...hijos, { nombre: "", curso: "" }])} className="boton-secundario min-h-12 text-lg">
+        <button type="button" onClick={() => onHijos([...hijos, { nombre: "", curso: "" }])} className="boton-secundario">
           <Plus size={20} aria-hidden /> Añadir otro hijo/a
         </button>
       )}

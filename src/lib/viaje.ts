@@ -5,6 +5,7 @@ import type { Resultado } from "./acciones";
 import { fechaLocal, horaLocal } from "./fechas";
 import { falla, nuevoId } from "./util";
 import type { Aviso, Colegio, DemoData, Familia, Grupo, PuntoRecogida, TipoAviso, Tramo, Turno } from "./types";
+import { nombreGrupo } from "./grupo";
 
 export interface Parada {
   punto: PuntoRecogida;
@@ -28,6 +29,23 @@ export function textoAviso(tipo: TipoAviso, nombres: string[]): string {
   if (tipo === "recogido") return `${quien} ${ha} subido al coche`;
   if (tipo === "recogido_vuelta") return `${quien} ${ha} salido del colegio en el coche`;
   return `${quien} ${ha} llegado a casa`;
+}
+
+/** Avisos de un viaje ya hecho: uno por familia (con su destinataria) y la llegada. Ida: al colegio para todo el grupo; vuelta: a casa por familia. */
+export function avisosDeViaje(grupoId: string, id: string, fecha: string, tramo: "ida" | "vuelta", fams: Familia[]): Aviso[] {
+  const avisos: Aviso[] = [];
+  const iso = (h: string) => new Date(`${fecha}T${h}:00`).toISOString();
+  const min = (h: string, m: number) => `${h.slice(0, 3)}${String(Number(h.slice(3)) + m).padStart(2, "0")}`;
+  const [inicio, fin] = tramo === "ida" ? ["08:32", "08:51"] : ["16:03", "16:25"];
+  const hijosDe = (fid: string) => fams.find((f) => f.id === fid)!.hijos.map((h) => h.nombre);
+  const tipoSube = tramo === "ida" ? "recogido" : "recogido_vuelta";
+  fams.map((f) => f.id).forEach((fid, n) => {
+    // Ida: se recoge de uno en uno; vuelta: todos salen a la vez y se dejan en casa de uno en uno.
+    avisos.push({ id: `${id}-a${n + 1}`, grupoId, turnoId: id, familiaId: fid, tipo: tipoSube, fecha: iso(tramo === "ida" ? min(inicio, n * 4) : inicio), texto: textoAviso(tipoSube, hijosDe(fid)) });
+    if (tramo === "vuelta") avisos.push({ id: `${id}-c${n + 1}`, grupoId, turnoId: id, familiaId: fid, tipo: "llegada_casa", fecha: iso(min("16:10", n * 5)), texto: textoAviso("llegada_casa", hijosDe(fid)) });
+  });
+  if (tramo === "ida") avisos.push({ id: `${id}-z`, grupoId, turnoId: id, tipo: "llegada_colegio", fecha: iso(fin), texto: textoAviso("llegada_colegio", []) });
+  return avisos;
 }
 
 // --- Paradas y estado ---
@@ -255,7 +273,7 @@ export function avisosVisibles(data: DemoData, usuarioId: string | null): AvisoV
       const g = grupos.find((x) => x.id === a.grupoId);
       const t = g && data.turnos.find((x) => x.id === a.turnoId);
       if (!g || !t || (a.familiaId && a.familiaId !== yo.id && t.conductorFamiliaId !== yo.id)) return [];
-      return [{ ...a, grupoNombre: g.nombre, tramo: t.tramo, simulado: !!t.simulado, conductor: t.conductorFamiliaId === yo.id }];
+      return [{ ...a, grupoNombre: nombreGrupo(g), tramo: t.tramo, simulado: !!t.simulado, conductor: t.conductorFamiliaId === yo.id }];
     })
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { School } from "lucide-react";
+import Gomet from "@/components/Gomet";
 import { useStore } from "@/lib/store";
 import type { CuentaDemo } from "@/lib/acceso";
 import { useOcupado } from "@/lib/useOcupado";
@@ -32,10 +34,10 @@ export default function SelectorEntrarComo() {
 
   return (
     <section aria-labelledby="entrar-como">
-      <h2 id="entrar-como" className="text-xl font-bold">Entrar como…</h2>
-      <p className="text-sm text-tinta-suave">Acceso rápido para la presentación.</p>
+      <h2 id="entrar-como" className="subtitulo">Entrar como…</h2>
+      <p className="text-sm text-tinta-suave">Acceso rápido para la presentación. Elige una familia y entra sin contraseña.</p>
       {!cuentas && !error && <p role="status" className="mt-3 text-tinta-suave">Cargando cuentas…</p>}
-      {error && <p role="alert" className="mt-3 font-medium text-red-800">{error}</p>}
+      {error && <p role="alert" className="mt-3 font-medium text-error">{error}</p>}
       {colegios.map((nombre, ci) => {
         const delColegio = (cuentas ?? []).filter((c) => c.colegioNombre === nombre);
         const elegidas = [
@@ -48,22 +50,27 @@ export default function SelectorEntrarComo() {
         ];
         return (
           <div key={nombre} className="mt-5">
-            <h3 className="font-semibold text-marca-oscuro">{nombre}</h3>
-            <ul className="mt-2 flex flex-col gap-2">
-              {elegidas.map((c) => (
-                <li key={c.usuarioId}>
-                  <button type="button" aria-disabled={ocupado || undefined} onClick={() => entrar(c.usuarioId)} className="min-h-11 w-full rounded-xl bg-white px-4 py-2 text-left shadow-sm hover:bg-marca-suave">
-                    <span className="font-medium">{c.nombre}</span>{" "}
-                    {c.etiqueta === "Pendiente" || c.etiqueta === "Sin solicitud" ? (
-                      <span className="ml-1 rounded-full bg-acento px-2 py-0.5 text-xs font-semibold">{c.etiqueta}</span>
-                    ) : c.usuarioId === "usr-fam-1-10" ? (
-                      <span className="ml-1 rounded-full bg-acento px-2 py-0.5 text-xs font-semibold">Docs. en revisión</span>
-                    ) : c.etiqueta === "Administración" ? (
-                      <span className="ml-1 text-sm text-tinta-suave">Administración</span>
-                    ) : null}
-                  </button>
-                </li>
-              ))}
+            <h3 className="font-semibold">{nombre}</h3>
+            <ul className="tarjeta mt-2 flex flex-col p-1">
+              {elegidas.map((c) => {
+                const admin = c.etiqueta === "Administración";
+                const papel = admin ? "Administración del colegio" : c.etiqueta === "Pendiente" ? "Solicitud pendiente" : c.etiqueta === "Sin solicitud" ? "Sin solicitud todavía" : c.usuarioId === "usr-fam-1-10" ? "Documentos en revisión" : "Familia";
+                return (
+                  <li key={c.usuarioId} className="border-t-2 border-linea first:border-t-0">
+                    <button type="button" aria-disabled={ocupado || undefined} onClick={() => entrar(c.usuarioId)} className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-accion-suave aria-disabled:opacity-50">
+                      {admin ? (
+                        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white"><School size={20} /></span>
+                      ) : (
+                        <Gomet id={c.usuarioId.replace(/^usr-/, "")} nombre={c.nombre} size="md" />
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{c.nombre}</span>
+                        <span className="block text-sm text-tinta-suave">{papel}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         );

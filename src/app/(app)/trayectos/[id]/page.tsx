@@ -12,6 +12,7 @@ import RutaGrupo from "@/components/trayecto/RutaGrupo";
 import SemanaGrupo from "@/components/trayecto/SemanaGrupo";
 import { useData, useStore } from "@/lib/store";
 import { familiaDeUsuario, grupoVisible, miembrosDeGrupo, usuarioActual } from "@/lib/acceso";
+import { nombreGrupo } from "@/lib/grupo";
 
 type Pestana = "semana" | "ruta" | "familias";
 const PESTANAS: { id: Pestana; texto: string }[] = [
@@ -33,8 +34,8 @@ export default function Trayecto() {
     return (
       <>
         <title>Trayecto · KidsGo</title>
-        <h1 className="text-2xl font-bold">No tienes acceso a este trayecto</h1>
-        <Link href="/trayectos" className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-marca px-4 font-semibold text-marca-oscuro hover:bg-marca-suave">
+        <h1 className="titulo">No tienes acceso a este trayecto</h1>
+        <Link href="/trayectos" className="boton-secundario mt-4">
           <ArrowLeft size={18} aria-hidden /> Volver a Trayectos
         </Link>
       </>
@@ -43,11 +44,11 @@ export default function Trayecto() {
 
   return (
     <>
-      <title>{`${grupo.nombre} · KidsGo`}</title>
+      <title>{`${nombreGrupo(grupo)} · KidsGo`}</title>
       <CabeceraAtras
         href="/trayectos"
-        titulo={grupo.nombre}
-        accion={<EnlaceChatGrupo grupoId={grupo.id} className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-marca-oscuro hover:bg-marca-suave" />}
+        titulo={nombreGrupo(grupo)}
+        accion={<EnlaceChatGrupo grupoId={grupo.id} soloIcono className="boton-texto size-12 shrink-0 px-0" />}
       />
       <Pestanas etiqueta="Secciones del trayecto" idBase="trayecto" pestanas={PESTANAS} activa={pestana} onCambiar={setPestana}>
         {pestana === "semana" && <SemanaGrupo grupo={grupo} semana={semana} onSemana={setSemana} />}
