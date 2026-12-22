@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+/*
+  Tablero de gomets. Contrastes comprobados (WCAG):
+  tinta #1d2a44 sobre blanco 14,0:1 · tinta-suave #54607a sobre blanco 6,3:1 y sobre marco 5,6:1
+  blanco sobre accion #2358c4 6,4:1 · error #b4281f sobre blanco 6,4:1 · ok #17703f 6,1:1 · aviso-texto #7a5600 6,7:1
+*/
+@theme {
+  --color-tinta: #1d2a44;
+  --color-tinta-suave: #54607a;
+  --color-fondo: #ffffff;
+  --color-marco: #eef1f6;
+  --color-linea: rgb(29 42 68 / 0.12);
+
+  --color-accion: #2358c4;
+  --color-accion-oscuro: #1a419a;
+  --color-accion-suave: #e6eefc;
+
+  --color-gomet-rojo: #d6362d;
+  --color-gomet-amarillo: #ffc531;
+  --color-gomet-azul: #2f6fdf;
+  --color-gomet-verde: #2fa86a;
+  --color-gomet-naranja: #f27a24;
+  --color-gomet-morado: #8a56d6;
+
+  --color-ok: #17703f;
+  --color-ok-suave: #e3f5ea;
+  --color-aviso-texto: #7a5600;
+  --color-aviso-suave: #fff4d1;
+  --color-error: #b4281f;
+  --color-error-suave: #fdeceb;
+
+  --font-sans: var(--font-rubik), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* Escala 1,2 en rem fijos: 12 / 14 / 16 / 19 / 23 / 28 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.25;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.35;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.4375rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.2;
+
+  --shadow-suave: 0 2px 6px rgb(29 42 68 / 0.08);
+  --shadow-flota: 0 6px 18px rgb(29 42 68 / 0.16);
+}
+
+/* Botones: principal (relleno), secundario (con borde), peligro y texto. Alto mínimo 48 px, radio 12 px. */
+@utility boton {
+  @apply flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accion px-4 font-semibold text-white hover:bg-accion-oscuro disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40;
+}
+@utility boton-secundario {
+  @apply flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-accion bg-white px-4 font-semibold text-accion-oscuro hover:bg-accion-suave disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40;
+}
+@utility boton-peligro {
+  @apply flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-error bg-white px-4 font-semibold text-error hover:bg-error-suave disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40;
+}
+@utility boton-texto {
+  @apply flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 font-semibold text-accion-oscuro underline-offset-4 hover:bg-accion-suave hover:underline disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40;
+}
+
+/* Tarjeta (sin relleno: se pone en cada uso): 16 px de radio, borde de 2 px y sombra suave. Nunca se anida otra dentro. */
+@utility tarjeta {
+  @apply rounded-2xl border-2 border-linea bg-white shadow-suave;
+}
+/* Campo de formulario */
+@utility campo {
+  @apply min-h-12 w-full rounded-xl border-2 border-linea bg-white px-3 text-tinta placeholder:text-tinta-suave focus:border-accion;
+}
+@utility titulo {
+  @apply text-balance text-2xl font-bold;
+}
+@utility subtitulo {
+  @apply text-balance text-lg font-bold;
+}
+
+html {
+  color-scheme: light;
+}
+/* Cifras de ancho fijo solo donde se comparan: horas, fechas y recuentos. */
+time,
+.cifras {
+  font-variant-numeric: tabular-nums;
+}
+body {
+  background: var(--color-marco);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  caret-color: var(--color-accion);
+}
+
+::selection {
+  background: var(--color-accion-suave);
+  color: var(--color-tinta);
+}
+
+/* Foco visible de 3 px en azul, con separación, en todo lo interactivo. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="tab"]):focus-visible {
+  outline: 3px solid var(--color-accion);
+  outline-offset: 2px;
+}
+:where(input, textarea, select):focus-visible {
+  outline-offset: 0;
+}
+
+/* Barra de desplazamiento fina con los colores de la paleta. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(29 42 68 / 0.28) transparent;
+}
+
+/* El gomet se «pega»: único momento animado. */
+@keyframes pegar {
+  0% {
+    transform: scale(0.6);
+  }
+  65% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.gomet-pegar {
+  animation: pegar 220ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gomet-pegar {
+    animation: none;
+  }
+}
+
+/* Imprimir el cartel del QR: solo se ve .cartel-qr */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .cartel-qr,
+  .cartel-qr * {
+    visibility: visible;
+  }
+  .cartel-qr {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+  }
+}
+
+/* Controles de zoom del mapa: zona táctil de al menos 44px. */
+.leaflet-control-zoom a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 1 !important;
+  font-size: 22px;
+}
+
+/* En escritorio los diálogos se centran en el marco del móvil y solo se oscurece el marco, no la ventana. */
+@media (min-width: 768px) {
+  dialog::backdrop {
+    background: transparent !important;
+  }
+  .marco-movil:has(dialog[open])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    background: rgb(29 42 68 / 0.5);
+  }
+}
+
+dialog {
+  color: var(--color-tinta);
+}

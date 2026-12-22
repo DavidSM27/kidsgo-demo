@@ -1,0 +1,501 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T22:59:57.556Z",
+  "title": "Design System: KidsGo",
+  "extensions": {
+    "colorMeta": {
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "#1d2a44",
+        "tonalRamp": [
+          "#070b11",
+          "#0d131f",
+          "#131b2c",
+          "#19243a",
+          "#4a5569",
+          "#838a98",
+          "#bbbfc7",
+          "#e8eaec"
+        ]
+      },
+      "tinta-suave": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#54607a",
+        "tonalRamp": [
+          "#15181f",
+          "#262b37",
+          "#373e4f",
+          "#475268",
+          "#768095",
+          "#a1a8b6",
+          "#cccfd7",
+          "#eeeff2"
+        ]
+      },
+      "fondo": {
+        "role": "neutral",
+        "displayName": "Card Stock",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#232426",
+          "#3e4045",
+          "#5a5d63",
+          "#757a82",
+          "#a1a5ad",
+          "#bfc1c7",
+          "#dcdde0",
+          "#f3f4f5"
+        ]
+      },
+      "marco": {
+        "role": "neutral",
+        "displayName": "Board Frame",
+        "canonical": "#eef1f6",
+        "tonalRamp": [
+          "#3c3c3e",
+          "#6b6c6f",
+          "#9b9da0",
+          "#cacdd1",
+          "#f1f4f8",
+          "#f6f7fa",
+          "#fafbfc",
+          "#fdfefe"
+        ]
+      },
+      "linea": {
+        "role": "neutral",
+        "displayName": "Faint Line",
+        "canonical": "rgb(29 42 68 / 0.12)",
+        "tonalRamp": [
+          "#070b11",
+          "#0d131f",
+          "#131b2c",
+          "#19243a",
+          "#4a5569",
+          "#838a98",
+          "#bbbfc7",
+          "#e8eaec"
+        ]
+      },
+      "accion": {
+        "role": "primary",
+        "displayName": "Marker Blue",
+        "canonical": "#2358c4",
+        "tonalRamp": [
+          "#091631",
+          "#102858",
+          "#17397f",
+          "#1e4ba7",
+          "#4f79d0",
+          "#86a3df",
+          "#bdcded",
+          "#e9eef9"
+        ]
+      },
+      "accion-oscuro": {
+        "role": "primary",
+        "displayName": "Pressed Blue",
+        "canonical": "#1a419a",
+        "tonalRamp": [
+          "#071027",
+          "#0c1d45",
+          "#112a64",
+          "#163783",
+          "#4867ae",
+          "#8197c7",
+          "#bac6e1",
+          "#e8ecf5"
+        ]
+      },
+      "accion-suave": {
+        "role": "primary",
+        "displayName": "Wash Blue",
+        "canonical": "#e6eefc",
+        "tonalRamp": [
+          "#3a3c3f",
+          "#676b71",
+          "#969ba4",
+          "#c4cad6",
+          "#ebf1fd",
+          "#f1f6fd",
+          "#f8fafe",
+          "#fdfdff"
+        ]
+      },
+      "gomet-rojo": {
+        "role": "secondary",
+        "displayName": "Sticker Red",
+        "canonical": "#d6362d",
+        "tonalRamp": [
+          "#360e0b",
+          "#601814",
+          "#8b231d",
+          "#b62e26",
+          "#de5e57",
+          "#e8908c",
+          "#f3c3c0",
+          "#fbebea"
+        ]
+      },
+      "gomet-amarillo": {
+        "role": "secondary",
+        "displayName": "Sticker Yellow",
+        "canonical": "#ffc531",
+        "tonalRamp": [
+          "#40310c",
+          "#735916",
+          "#a68020",
+          "#d9a72a",
+          "#ffd15a",
+          "#ffdf8e",
+          "#ffeec1",
+          "#fff9ea"
+        ]
+      },
+      "gomet-azul": {
+        "role": "secondary",
+        "displayName": "Sticker Blue",
+        "canonical": "#2f6fdf",
+        "tonalRamp": [
+          "#0c1c38",
+          "#153264",
+          "#1f4891",
+          "#285ebe",
+          "#598ce5",
+          "#8db0ed",
+          "#c1d4f5",
+          "#eaf1fc"
+        ]
+      },
+      "gomet-verde": {
+        "role": "secondary",
+        "displayName": "Sticker Green",
+        "canonical": "#2fa86a",
+        "tonalRamp": [
+          "#0c2a1b",
+          "#154c30",
+          "#1f6d45",
+          "#288f5a",
+          "#59b988",
+          "#8dcfad",
+          "#c1e5d2",
+          "#eaf6f0"
+        ]
+      },
+      "gomet-naranja": {
+        "role": "secondary",
+        "displayName": "Sticker Orange",
+        "canonical": "#f27a24",
+        "tonalRamp": [
+          "#3d1f09",
+          "#6d3710",
+          "#9d4f17",
+          "#ce681f",
+          "#f59550",
+          "#f8b687",
+          "#fbd7bd",
+          "#fef2e9"
+        ]
+      },
+      "gomet-morado": {
+        "role": "secondary",
+        "displayName": "Sticker Purple",
+        "canonical": "#8a56d6",
+        "tonalRamp": [
+          "#231636",
+          "#3e2760",
+          "#5a388b",
+          "#7549b6",
+          "#a178de",
+          "#bfa2e8",
+          "#dcccf3",
+          "#f3eefb"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Done Green",
+        "canonical": "#17703f",
+        "tonalRamp": [
+          "#061c10",
+          "#0a321c",
+          "#0f4929",
+          "#145f36",
+          "#458d65",
+          "#7fb095",
+          "#b9d4c5",
+          "#e8f1ec"
+        ]
+      },
+      "ok-suave": {
+        "role": "tertiary",
+        "displayName": "Done Wash",
+        "canonical": "#e3f5ea",
+        "tonalRamp": [
+          "#393d3b",
+          "#666e69",
+          "#949f98",
+          "#c1d0c7",
+          "#e9f7ee",
+          "#f0faf3",
+          "#f7fcf9",
+          "#fcfefd"
+        ]
+      },
+      "aviso-texto": {
+        "role": "tertiary",
+        "displayName": "Pending Amber",
+        "canonical": "#7a5600",
+        "tonalRamp": [
+          "#1f1600",
+          "#372700",
+          "#4f3800",
+          "#684900",
+          "#957833",
+          "#b6a273",
+          "#d7ccb3",
+          "#f2eee6"
+        ]
+      },
+      "aviso-suave": {
+        "role": "tertiary",
+        "displayName": "Pending Wash",
+        "canonical": "#fff4d1",
+        "tonalRamp": [
+          "#403d34",
+          "#736e5e",
+          "#a69f88",
+          "#d9cfb2",
+          "#fff6da",
+          "#fff9e6",
+          "#fffcf1",
+          "#fffefa"
+        ]
+      },
+      "error": {
+        "role": "tertiary",
+        "displayName": "Stop Red",
+        "canonical": "#b4281f",
+        "tonalRamp": [
+          "#2d0a08",
+          "#51120e",
+          "#751a14",
+          "#99221a",
+          "#c3534c",
+          "#d68984",
+          "#e9bfbc",
+          "#f8eae9"
+        ]
+      },
+      "error-suave": {
+        "role": "tertiary",
+        "displayName": "Stop Wash",
+        "canonical": "#fdeceb",
+        "tonalRamp": [
+          "#3f3b3b",
+          "#726a6a",
+          "#a49999",
+          "#d7c9c8",
+          "#fdf0ef",
+          "#fef5f4",
+          "#fef9f9",
+          "#fffdfd"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Every screen h1 (.titulo), balanced; also the welcome hero."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and section headings (.subtitulo)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions and list text; names at 500."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Meta lines, notes and hints in Soft Ink."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tab labels, board row labels, day numbers, badges, small sticker initials."
+      }
+    },
+    "shadows": [
+      {
+        "name": "suave",
+        "value": "0 2px 6px rgb(29 42 68 / 0.08)",
+        "purpose": "Resting cards and the active segmented tab."
+      },
+      {
+        "name": "flota",
+        "value": "0 6px 18px rgb(29 42 68 / 0.16)",
+        "purpose": "Dialogs, live toasts and the desktop phone frame."
+      }
+    ],
+    "motion": [
+      {
+        "name": "pegar",
+        "value": "220ms ease-out; scale 0.6 -> 1.08 (65%) -> 1",
+        "purpose": "The gomet is stuck on when a stop or trip becomes done. The only animation; none under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Phone frame 390x844 centered on Board Frame; dialogs darken only the frame."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action: solid Marker Blue, 48px.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Crear cuenta</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;font-family:Rubik,ui-sans-serif,system-ui,sans-serif;font-weight:600;font-size:1rem;cursor:pointer;transition:background .15s}.ds-btn:focus-visible{outline:3px solid var(--color-accion,#2358c4);outline-offset:2px}.ds-btn-primary{background:#2358c4;color:#fff;border:0}.ds-btn-primary:hover{background:#1a419a}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined alternative action.",
+      "html": "<button class=\"ds-btn ds-btn-sec\">Entrar</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;font-family:Rubik,ui-sans-serif,system-ui,sans-serif;font-weight:600;font-size:1rem;cursor:pointer;transition:background .15s}.ds-btn:focus-visible{outline:3px solid var(--color-accion,#2358c4);outline-offset:2px}.ds-btn-sec{background:#fff;color:#1a419a;border:2px solid #2358c4}.ds-btn-sec:hover{background:#e6eefc}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action, outlined in Stop Red.",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Salir del grupo</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;font-family:Rubik,ui-sans-serif,system-ui,sans-serif;font-weight:600;font-size:1rem;cursor:pointer;transition:background .15s}.ds-btn:focus-visible{outline:3px solid var(--color-accion,#2358c4);outline-offset:2px}.ds-btn-danger{background:#fff;color:#b4281f;border:2px solid #b4281f}.ds-btn-danger:hover{background:#fdeceb}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Form field, 48px, 2px faint border.",
+      "html": "<input class=\"ds-campo\" placeholder=\"Tu nombre\">",
+      "css": ".ds-campo{min-height:48px;width:100%;padding:0 12px;border:2px solid rgb(29 42 68 / .12);border-radius:12px;background:#fff;color:#1d2a44;font:400 1rem Rubik,ui-sans-serif,system-ui,sans-serif}.ds-campo::placeholder{color:#54607a}.ds-campo:focus-visible{border-color:#2358c4;outline:3px solid #2358c4;outline-offset:0}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White card stock, 16px corners, 2px faint border, soft shadow.",
+      "html": "<section class=\"ds-tarjeta\"><h2>Reparto de viajes</h2><p>SO 3 hechos · 1 por hacer</p></section>",
+      "css": ".ds-tarjeta{background:#fff;border:2px solid rgb(29 42 68 / .12);border-radius:16px;box-shadow:0 2px 6px rgb(29 42 68 / .08);padding:16px;color:#1d2a44;font-family:Rubik,ui-sans-serif,system-ui,sans-serif}.ds-tarjeta h2{margin:0 0 8px;font-size:1.1875rem;font-weight:700}.ds-tarjeta p{margin:0;font-size:.875rem;color:#54607a}"
+    },
+    {
+      "name": "Bottom Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar-item-active",
+      "description": "Main navigation; active icon on a Wash Blue pill, yellow count badges.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-i ds-on\" href=\"#\"><span><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg></span>Inicio</a><a class=\"ds-nav-i\" href=\"#\"><span><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2\"/></svg></span><b class=\"ds-badge\">2</b>Familias</a></nav>",
+      "css": ".ds-nav{display:flex;background:#fff;border-top:1px solid rgb(29 42 68 / .12);font-family:Rubik,ui-sans-serif,system-ui,sans-serif}.ds-nav-i{position:relative;flex:1;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;font-weight:500;color:#54607a;text-decoration:none}.ds-nav-i span{padding:4px 16px;border-radius:12px}.ds-nav-i.ds-on{color:#1a419a}.ds-nav-i.ds-on span{background:#e6eefc}.ds-nav-i:hover{color:#1d2a44}.ds-nav-i:focus-visible{outline:3px solid #2358c4;outline-offset:2px}.ds-badge{position:absolute;top:6px;right:calc(50% - 1.75rem);min-width:20px;padding:0 4px;border:2px solid #fff;border-radius:9999px;background:#ffc531;color:#1d2a44;font-size:.75rem;font-weight:700;text-align:center}"
+    },
+    {
+      "name": "Segmented Tabs",
+      "kind": "nav",
+      "refersTo": "segmented-tab-active",
+      "description": "In-page tabs on a Board Frame track.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-t\" aria-selected=\"true\">Semana</button><button class=\"ds-seg-t\">Ruta</button><button class=\"ds-seg-t\">Familias</button></div>",
+      "css": ".ds-seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#eef1f6;font-family:Rubik,ui-sans-serif,system-ui,sans-serif}.ds-seg-t{flex:1;min-height:48px;border:0;border-radius:8px;background:transparent;color:#54607a;font-size:.875rem;font-weight:600;cursor:pointer}.ds-seg-t:hover{color:#1d2a44}.ds-seg-t[aria-selected=true]{background:#fff;color:#1a419a;box-shadow:0 2px 6px rgb(29 42 68 / .08)}.ds-seg-t:focus-visible{outline:3px solid #2358c4;outline-offset:2px}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "badge-count",
+      "description": "Pill chips: own-family, state, counts.",
+      "html": "<span class=\"ds-chip ds-ok\">Ha llegado</span> <span class=\"ds-chip ds-tu\">Tú</span> <span class=\"ds-chip ds-n\">10</span>",
+      "css": ".ds-chip{display:inline-block;padding:2px 8px;border-radius:9999px;font:700 .75rem Rubik,ui-sans-serif,system-ui,sans-serif}.ds-ok{background:#e3f5ea;color:#17703f}.ds-tu{background:#e6eefc;color:#1a419a}.ds-n{background:#ffc531;color:#1d2a44}"
+    },
+    {
+      "name": "Gomet",
+      "kind": "custom",
+      "refersTo": "gomet-md",
+      "description": "Family sticker: flat circle in the family color with initials; done adds a green tick and plays pegar.",
+      "html": "<span class=\"ds-g\" style=\"background:#2fa86a;color:#1d2a44\">SO<i class=\"ds-tic\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.5\"><path d=\"M20 6L9 17l-5-5\"/></svg></i></span> <span class=\"ds-g\" style=\"background:#ffc531;color:#1d2a44\">BG</span> <span class=\"ds-g\" style=\"background:#2f6fdf;color:#fff\">HD</span> <span class=\"ds-g ds-vacio\">+</span>",
+      "css": ".ds-g{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:9999px;font:700 .875rem/1 Rubik,ui-sans-serif,system-ui,sans-serif;user-select:none;animation:ds-pegar 220ms ease-out both}.ds-tic{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:9999px;background:#17703f}.ds-vacio{border:2px dashed #54607a;color:#1a419a;background:transparent;animation:none}@keyframes ds-pegar{0%{transform:scale(.6)}65%{transform:scale(1.08)}100%{transform:scale(1)}}@media (prefers-reduced-motion:reduce){.ds-g{animation:none}}"
+    },
+    {
+      "name": "Tablero",
+      "kind": "custom",
+      "refersTo": "gomet-sm",
+      "description": "Week board: days by leg, one sticker per driver, today framed in blue.",
+      "html": "<table class=\"ds-tab\"><tr><td></td><th>L<br><small>21</small></th><th class=\"ds-hoy\">M<br><small>22</small></th><th>X<br><small>23</small></th></tr><tr><th class=\"ds-row\">Ida</th><td><span class=\"ds-s\" style=\"background:#d6362d;color:#fff\">AR</span></td><td class=\"ds-hoy ds-end\"><span class=\"ds-s\" style=\"background:#2fa86a;color:#1d2a44\">BG</span></td><td><span class=\"ds-s ds-e\"></span></td></tr></table>",
+      "css": ".ds-tab{border-collapse:separate;border-spacing:0;font-family:Rubik,ui-sans-serif,system-ui,sans-serif;color:#1d2a44}.ds-tab th{padding:6px 2px 4px;font-size:.875rem;font-weight:600;line-height:1;width:48px}.ds-tab small{font-size:.75rem;font-weight:400}.ds-tab .ds-row{font-size:.75rem;color:#54607a;text-align:left}.ds-tab td{height:56px;text-align:center;padding:2px}.ds-tab .ds-hoy{background:#e6eefc;border:2px solid #2358c4;border-bottom:0;border-radius:12px 12px 0 0}.ds-tab td.ds-hoy.ds-end{border-top:0;border-bottom:2px solid #2358c4;border-radius:0 0 12px 12px}.ds-s{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;font-size:.75rem;font-weight:700}.ds-e{border:2px dashed #54607a}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Tablero de gomets",
+    "overview": "KidsGo is the turn board on an infant-class wall: white card stock pinned to a pale blue-grey frame, a navy marker for the words, and flat round stickers (gomets) that say who does what. Every family is one sticker of one stable color, marked with its initials; the week reads as a grid of days by trip leg with one sticker per driver. When a child is picked up, the family's sticker gets a green tick and is \"stuck on\" with a short bounce. That is the only animated moment in the product.\n\nThe system is quiet so the stickers can speak. Surfaces are white on a light frame, text is navy, the single interactive color is a mid blue, and the six sticker colors appear only where they mean a family or a state. Density is mobile-first and generous: one column, 48px touch targets, 2px borders, 16px card corners. On desktop the whole app sits inside a 390x844 phone frame centered on the frame color, because the product is used one-handed and presented in short demos.\n\nThe world rejects the generic mobility app of grey cards with one accent blue: here identity is carried by color stickers, not by photos, avatars or illustration.",
+    "keyCharacteristics": [
+      "Families are flat colored circles with initials; color is stable per family id.",
+      "The week is a day × leg board with today framed in blue.",
+      "One rounded family (Rubik), a fixed 1.2 scale, bold headings.",
+      "Navy top bar, white bottom tab bar, white cards with 2px faint navy borders.",
+      "One motion: the sticker \"pegar\" bounce when a stop is done."
+    ],
+    "rules": [
+      {
+        "name": "The Sticker Means Someone Rule",
+        "body": "The six gomet colors mark a family or a state, never decoration. If a color does not answer \"who?\" or \"what state?\", it is Marker Blue, Navy Ink or a neutral.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stable Sticker Rule",
+        "body": "A family's color comes from `colorGomet(id)` and never changes between screens; never pick a gomet color by hand for a family.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Ramp Rule",
+        "body": "Sizes come only from the 1.2 scale (12 / 14 / 16 / 19 / 23 / 28 px, fixed rem, no fluid type). There is no size above 28px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Counting Figures Rule",
+        "body": "Tabular figures only where numbers are compared: times, dates, trip counts.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two-Taps Rule",
+        "body": "Every touch target is at least 48px tall (map zoom controls at least 44px); the bell, chat and today's trip are reachable from any tab screen.",
+        "section": "layout"
+      },
+      {
+        "name": "The Two Shadows Rule",
+        "body": "Only Soft and Float exist. Anything resting is Soft; anything over other content is Float.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No Nesting Rule",
+        "body": "A card never contains another card; inner groups use a divider or a Board Frame note.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** show a family as its `Gomet`, colored by `colorGomet(id)`, wherever a family appears next to a trip.",
+      "**Do** use the `boton`, `boton-secundario`, `boton-peligro`, `boton-texto`, `tarjeta` and `campo` utilities rather than restyling buttons, cards or fields.",
+      "**Do** keep every target at least 48px and every focus ring at 3px Marker Blue.",
+      "**Do** pair every state color with an icon and words (\"Ha llegado\", \"Solicitud en revisión\"); never color alone.",
+      "**Do** keep \"pegar\" as the single animation, and keep its reduced-motion opt-out."
+    ],
+    "donts": [
+      "**Don't** use gomet colors for decoration, section accents or illustration.",
+      "**Don't** add a third shadow, a hard offset shadow, or a heading size above 28px.",
+      "**Don't** nest cards or add a second accent color beside Marker Blue.",
+      "**Don't** add uppercase eyebrows or kickers above headings; the bold title carries the section.",
+      "**Don't** replace stickers with photos or avatars."
+    ]
+  }
+}
